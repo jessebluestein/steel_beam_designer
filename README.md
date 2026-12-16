@@ -6,9 +6,13 @@ Design steel beams, columns, tension members and connections to **AISC 360-22 (L
 | Module | What it checks |
 |---|---|
 | **Beam** | Continuous beams, cantilevers and fixed ends by finite elements; span-by-span pattern live load; flexure (F2–F9) with Cb from the moment diagram and bracing on either flange; shear (G2–G5); live and total deflection; web local yielding and crippling (J10); reactions by load type. W, HP, M, S, C, MC, WT, rectangular and round HSS, pipe; strong or weak axis. |
+| **Composite beam** | AISC 360-22 Chapter I: effective width, stud strength Qn with Rg/Rp by deck geometry (I8.2a), plastic stress distribution with the PNA in the slab, flange or web, construction stage, 25 % minimum composite, stud and deck detailing limits, camber, lower-bound deflection; sizes the lightest W and stud count. |
+| **Floor vibration** | AISC Design Guide 11 (2nd Ed.) walking excitation: beam, girder and combined natural frequency, effective panel weight, peak acceleration against the occupancy limit. |
 | **Column** | Flexural, torsional and flexural-torsional buckling (E3, E4), single angles (E5), slender elements (E7); biaxial bending; H1 interaction; B1 amplification (Appendix 8); P–M diagram and column curve. |
 | **Tension member** | Yielding and rupture (D2) with net area and Table D3.1 shear lag. |
 | **Shear tab** | Conventional single-plate connection (Manual Part 10): eccentric bolt group, bolt bearing and tearout, plate shear yielding/rupture, block shear, plate flexure, weld, beam web. |
+| **Double angle** | All-bolted double-angle shear connection (Manual Part 10): bolts in double shear through the web and single shear to the support, bearing and tearout, angle shear yielding, rupture and block shear, coped-beam checks. |
+| **Moment connection** | Bolted flange-plate moment connection (Manual Part 12): beam flange rupture (F13.1), bolts, plate tension, compression and block shear, welds; column flange local bending, web yielding, crippling, compression buckling and panel zone shear (J10). |
 | **Bolt group** | Instantaneous center of rotation (Manual Part 7) and elastic methods, any load angle. |
 | **Weld group** | Instantaneous center of rotation with the directional strength increase (Manual Part 8) and elastic method. |
 | **Base plate** | Design Guide 1: axial, small and large eccentricity, uplift, anchor rod tension and shear, auto-sizing. |
@@ -66,7 +70,7 @@ Beam inputs also accept the project-file format used by the Steel Beam Designer 
 
 ## Validation
 
-`python -m pytest tests -q` runs the validation suite (27 cases), including:
+`python -m pytest tests -q` runs the validation suite (42 cases), including:
 
 | Case | Published | Steel Designer |
 |---|---|---|
@@ -78,6 +82,8 @@ Beam inputs also accept the project-file format used by the Steel Beam Designer 
 | W14x99 beam-column, Example H.1A | 0.928 | 0.929 |
 | Bolt group C, n = 3, ex = 3 in., Table 7-6 | 1.75 | 1.75 |
 | Two weld lines, concentric, Table 8-4 | C = 3.71 | 3.71 |
+| 3/4 in stud, solid slab, Manual Table 3-21 | 21.5 / 17.1 kip | 21.5 / 17.1 |
+| L6x4x1/2 connected by the short leg, E5 | 77.0 kip | 77.0 |
 | Closed-form beam cases (simple, cantilever, two-span) | Manual Table 3-23 | within 0.2 % |
 
 The beam module reproduces the validated Steel Beam Designer engine exactly on the
@@ -85,7 +91,7 @@ five-beam example project (`examples/example-project.json`).
 
 ## Limitations
 
-Not checked: torsion, floor vibration, ponding, composite action, slender-web girders (F5),
+Not checked: torsion, ponding, continuous composite beams, slender-web girders (F5),
 single-angle flexure (F10), concrete anchorage (ACI 318 Chapter 17), and support-side checks of
 connections. The engineer of record is responsible for the design.
 
@@ -98,7 +104,9 @@ steeldesign/          engine (pure Python + numpy)
   column.py           columns and beam-columns (Ch. E, F, H, App. 8)
   tension.py          tension members (Ch. D)
   combos.py           ASCE 7-22 load combinations
-  connections/        bolts, welds, shear tab, base plate, bearing plate
+  composite.py        composite beams (Ch. I)
+  vibration.py        floor vibration (Design Guide 11)
+  connections/        bolts, welds, shear tab, double angle, moment (BFP), base plate, bearing plate
   data/shapes.json    AISC Shapes Database v16.0
 server/app.py         FastAPI JSON API + static site
 web/                  landing page and single-page app (vanilla JS, no build step)

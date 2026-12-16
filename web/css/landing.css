@@ -76,3 +76,4 @@ h1, h2, h3 { letter-spacing: -.02em; margin: 0; }
   .links a:not(.cta) { display: none; }
   .window { transform: none; }
 }
+section[id] { scroll-margin-top: 84px; }
