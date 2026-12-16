@@ -14,8 +14,10 @@ import weldGroup from "./modules/weldgroup.js";
 import basePlate from "./modules/baseplate.js";
 import bearingPlate from "./modules/bearingplate.js";
 import shapesBrowser from "./modules/shapes.js";
+import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [beam, composite, vibration, lintel, column, tension, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser];
+const MODULES = [beam, composite, vibration, lintel, column, tension, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser, calcPackage];
+setRegistry(MODULES);
 
 const theme = store.get("theme", "light");
 document.documentElement.dataset.theme = theme;

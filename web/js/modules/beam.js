@@ -2,7 +2,8 @@
 import { h, api, fmt, f1, f2, clone, store, toast, download, pickFile, icon, debounce, today } from "../core.js";
 import { fields, card, rowTable, LOAD_NAMES } from "../form.js";
 import { lineChart, banner, dcrBars, kv, stat, notesList, propsTable, checksTable } from "../charts.js";
-import { printReport } from "../report.js";
+import { printReport, collect } from "../report.js";
+import { addToPackage } from "../package.js";
 
 const FAMILIES = [["W", "W shapes"], ["HSS", "Rectangular HSS"], ["HSSR", "Round HSS"], ["PIPE", "Pipe"], ["C", "C channels"], ["MC", "MC channels"], ["WT", "WT tees"], ["HP", "HP shapes"], ["S", "S shapes"], ["M", "M shapes"]];
 const GRADES = { W: ["A992", "A572 Gr. 50", "A913 Gr. 65", "A36"], HP: ["A572 Gr. 50", "A992", "A36"], HSS: ["A500 Gr. C", "A500 Gr. B", "A1085"], HSSR: ["A500 Gr. C", "A500 Gr. B", "A1085"], PIPE: ["A53 Gr. B", "A500 Gr. C"], C: ["A36", "A572 Gr. 50", "A529 Gr. 50"], MC: ["A36", "A572 Gr. 50"], WT: ["A992", "A36"], S: ["A36", "A572 Gr. 50"], M: ["A36", "A572 Gr. 50"] };
@@ -30,6 +31,11 @@ function loadProject() {
 }
 
 export default {
+  async packageReports(state) {
+    const b = state.beam, P = state.P;
+    const r = await api("/api/beam/analyze", { ...b, project: P.project.project, firm: P.project.firm, engineer: P.project.engineer });
+    return collect(() => printBeam(P, b, r));
+  },
   id: "beam", title: "Beam", icon: "beam", group: "Members",
   sub: "Continuous beams with any supports, cantilevers, pattern live load and lateral bracing",
   mount(root, head) {
@@ -52,6 +58,7 @@ export default {
       h("button", { class: "btn sm", title: "Delete beam", onclick: () => { if (P.beams.length < 2) return toast("A project needs at least one beam."); if (!confirm(`Delete ${B().name}?`)) return; P.beams.splice(P.active, 1); P.active = Math.max(0, P.active - 1); changed(true); } }, icon("trash"))),
       h("button", { class: "btn sm", onclick: async () => { const t = await pickFile(); if (!t) return; try { const d = JSON.parse(t); if (!d.beams) throw 0; Object.assign(P, { project: d.project || {}, beams: d.beams, active: d.active || 0 }); for (const b of P.beams) { b.settings = { ...newBeam().settings, ...(b.settings || {}) }; b.family = b.family || famOf(b.shape); } changed(true); toast(`Opened ${P.beams.length} beams`); } catch { toast("Not a beam project file."); } } }, icon("open"), "Open"),
       h("button", { class: "btn sm", onclick: () => download(`${P.project.project || "Project"} - Steel Beam Design.json`, JSON.stringify(P, null, 1)) }, icon("save"), "Save"),
+      h("button", { class: "btn sm", title: "Add this beam to the calc package", onclick: () => { if (!res) return toast("Fix the inputs first."); addToPackage("beam", `Beam: ${B().name}`, { P: { project: P.project, settings: P.settings }, beam: B() }); } }, icon("plus"), "Package"),
       h("button", { class: "btn sm primary", onclick: () => res && printBeam(P, B(), res) }, icon("print"), "Print calc"));
 
     function changed(redraw) {

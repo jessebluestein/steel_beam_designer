@@ -18,6 +18,7 @@ Design steel beams, columns, tension members and connections to **AISC 360-22 (L
 | **Weld group** | Instantaneous center of rotation with the directional strength increase (Manual Part 8) and elastic method. |
 | **Base plate** | Design Guide 1: axial, small and large eccentricity, uplift, anchor rod tension and shear, auto-sizing. |
 | **Bearing plate** | Beam bearing on concrete or masonry (Manual Part 14) with J10 web checks. |
+| **Calc package** | Press **Package** in any module to snapshot a calc; the package page re-runs them all and prints one set with a cover sheet, index and overall pass/fail. |
 | **Shapes** | All 2,299 shapes in AISC Shapes Database v16.0. |
 
 Every module reports demand, capacity, DCR, governing load combination and the AISC equation
