@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall, loadgroups, concretecolumn, rebardev, snow, windcc  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall, loadgroups, concretecolumn, rebardev, snow, windcc, concreteshearwall, masonryshearwall, framegen  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -280,6 +280,21 @@ def loads_snow(model: dict = Body(...)):
 @app.post("/api/loads/windcc")
 def loads_windcc(model: dict = Body(...)):
     return run(windcc.analyze, model)
+
+
+@app.post("/api/walls/concrete-shear")
+def walls_concrete_shear(model: dict = Body(...)):
+    return run(concreteshearwall.analyze, model)
+
+
+@app.post("/api/walls/masonry-shear")
+def walls_masonry_shear(model: dict = Body(...)):
+    return run(masonryshearwall.analyze, model)
+
+
+@app.post("/api/frame2d")
+def frame2d_general(model: dict = Body(...)):
+    return run(framegen.analyze, model)
 
 
 @app.post("/api/general-beam")
