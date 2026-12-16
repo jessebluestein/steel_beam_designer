@@ -112,3 +112,16 @@ def test_section_properties():
     assert (r["Ix"], r["Iy"]) == pytest.approx((216, 864))
     assert client.post("/api/section-properties", json=dict(components=[dict(type="plate", b=2, h=4)])).status_code == 200
     assert client.post("/api/section-properties", json={}).status_code == 400
+
+
+def test_general_beam():
+    from steeldesign import genbeam
+    r = genbeam.analyze(dict(length=20, E=10000, I=500, combos="sum", dist_loads=[dict(type="D", w1=1.0)]))
+    assert r["M_pos"]["value"] == pytest.approx(50, rel=1e-4)
+    assert r["defl"]["value"] == pytest.approx(5 * (1 / 12) * 240**4 / (384 * 10000 * 500), rel=1e-4)
+    assert r["reactions"][0]["R_max"] == pytest.approx(10, rel=1e-4)
+    # cantilever tip load: PL^3/3EI, fixing moment PL
+    r = genbeam.analyze(dict(length=10, E=29000, I=100, combos="sum", supports=[dict(x=0, type="fixed")], point_loads=[dict(type="L", P=2, x=10)]))
+    assert r["defl"]["value"] == pytest.approx(2 * 120**3 / (3 * 29000 * 100), rel=1e-4)
+    assert r["M_neg"]["value"] == pytest.approx(-20, rel=1e-4)
+    assert client.post("/api/general-beam", json=dict(length=10, dist_loads=[dict(type="D", w1=1)])).status_code == 200

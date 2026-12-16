@@ -19,11 +19,12 @@ import { seismic, wind } from "./modules/loads.js";
 import { diaphragm, wallAnchorage, componentFp, liveReduction } from "./modules/loads2.js";
 import { spreadFooting, wallFooting } from "./modules/footing.js";
 import poleFooting from "./modules/polefooting.js";
+import { generalBeam } from "./modules/genbeam.js";
 import { sectionProps } from "./modules/sectionprops.js";
 import { concreteBeam } from "./modules/concretebeam.js";
 import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [seismic, wind, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, concreteBeam, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, sectionProps, shapesBrowser, calcPackage];
+const MODULES = [seismic, wind, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, concreteBeam, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, generalBeam, sectionProps, shapesBrowser, calcPackage];
 setRegistry(MODULES);
 
 const theme = store.get("theme", "light");

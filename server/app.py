@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -179,6 +179,11 @@ def polefooting_analyze(model: dict = Body(...)):
 @app.post("/api/polefooting/design")
 def polefooting_design(payload: dict = Body(...)):
     return run(polefooting.design, payload.get("model") or payload)
+
+
+@app.post("/api/general-beam")
+def general_beam(model: dict = Body(...)):
+    return run(genbeam.analyze, model)
 
 
 @app.post("/api/section-properties")

@@ -109,6 +109,7 @@ const P = {
   footing: "M9 3h6v11H9zM3 14h18v6H3z",
   wallfooting: "M10 3h4v11h-4zM5 14h14v6H5zM2 20h20",
   pole: "M12 2v20M9 10h6v12H9zM3 10h18",
+  genbeam: "M3 9h18M5 9l-2 5h4zM19 9l-2 5h4zM3 18c4 3 14 3 18 0",
   section: "M5 4h14v3h-5v10h5v3H5v-3h5V7H5zM2 12h3M19 12h3",
   cbeam: "M3 8h18v8H3zM6.5 13.5h.01M10 13.5h.01M14 13.5h.01M17.5 13.5h.01M7 10.5h.01M17 10.5h.01",
   torsion: "M4 4h16v16H4zM12 8a4 4 0 1 1-4 4M8 12l-2-2M8 12l2-2",
