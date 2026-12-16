@@ -132,3 +132,5 @@ dmypy.json
 
 example_/
 run_helper.sh
+node_modules/
+.claude/
