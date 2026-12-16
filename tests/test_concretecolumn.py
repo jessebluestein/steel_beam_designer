@@ -251,10 +251,10 @@ def test_detailing_limits():
     assert not chk(low, "Longitudinal steel ratio, minimum")["ok"] and not low["ok"]
     sp = cc.analyze(dict(shape="circ", D=20, n_bars=5, bar_size="#8", transverse="spiral", tie_spacing=2))
     assert not chk(sp, "Number of bars")["ok"]
-    # ρs = 4 Asp (Dc − dsp) / (Dc² s) with Dc = 17: 0.11 π 16.625 / (π 17²/4 × 2) = 0.01266
-    assert chk(sp, "Spiral volumetric ratio")["demand"] == pytest.approx(4 * 0.11 * 16.625 / (17 ** 2 * 2), abs=1e-4)
-    # 0.45 (Ag/Ach − 1) f'c/fyt = 0.45 (400/289 − 1) 4/60 = 0.01152
-    assert chk(sp, "Spiral volumetric ratio")["capacity"] == pytest.approx(0.45 * (400 / 289 - 1) * 4 / 60, abs=1e-4)
+    # ρs = 4 Asp (Dc − dsp) / (Dc² s) with Dc = 17: 0.11 π 16.625 / (π 17²/4 × 2) = 0.01266 → 1.266%
+    assert chk(sp, "Spiral volumetric ratio")["demand"] == pytest.approx(100 * 4 * 0.11 * 16.625 / (17 ** 2 * 2), abs=1e-3)
+    # 0.45 (Ag/Ach − 1) f'c/fyt = 0.45 (400/289 − 1) 4/60 = 0.01152 → 1.152%
+    assert chk(sp, "Spiral volumetric ratio")["capacity"] == pytest.approx(100 * 0.45 * (400 / 289 - 1) * 4 / 60, abs=1e-3)
 
 
 def test_diagram_shape_and_defaults():

@@ -211,6 +211,7 @@ def diagram(sec, theta, spiral=False, n=64):
         P, Mx, My, et = point(sec, theta, c)
         ph = phi_factor(et, sec["fy"], spiral)
         M = proj(Mx, My)
+        P = 0.0 if abs(P) < 1e-6 else P
         ctrl.append({"name": name, "c": c, "Pn": P, "Mn": M, "eps_t": et, "phi": ph, "phiPn": ph * P, "phiMn": ph * M})
     ctrl.append({"name": "Pure tension", "c": None, "Pn": -lim["Pnt"], "Mn": 0.0, "eps_t": None, "phi": 0.9, "phiPn": -0.9 * lim["Pnt"], "phiMn": 0.0})
     return {"nominal": nominal, "design_uncut": design, "design": cut, "control": ctrl, "dt": dt}
@@ -563,7 +564,7 @@ def analyze(model: dict) -> dict:
             Ach = math.pi * Dc * Dc / 4
             rho_s = tab * math.pi * (Dc - tdb) / (Ach * s_tie)
             rho_min = 0.45 * (Ag / Ach - 1) * fc / (fyt * 1000)
-            lims.append(limit("Spiral volumetric ratio ρs", rho_s, rho_min, "ACI 25.7.3.3", "", "min", "0.45 (Ag/Ach − 1) f'c / fyt"))
+            lims.append(limit("Spiral volumetric ratio ρs", rho_s * 100, rho_min * 100, "ACI 25.7.3.3", "%", "min", "0.45 (Ag/Ach − 1) f'c / fyt"))
             spiral_out = {"rho_s": rho_s, "rho_min": rho_min, "Dc": Dc}
     else:
         s_max = min(16 * db, 48 * tdb, least)

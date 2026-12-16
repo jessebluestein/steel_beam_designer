@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall, loadgroups, concretecolumn, rebardev, snow, windcc  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -250,6 +250,36 @@ def walls_concrete_slender(model: dict = Body(...)):
 @app.post("/api/walls/masonry")
 def walls_masonry(model: dict = Body(...)):
     return run(masonrywall.analyze, model)
+
+
+@app.post("/api/loads/groups")
+def loads_groups(model: dict = Body(...)):
+    return run(loadgroups.analyze, model)
+
+
+@app.get("/api/loads/groups/library")
+def loads_groups_library():
+    return loadgroups.library()
+
+
+@app.post("/api/concrete/column")
+def concrete_column(model: dict = Body(...)):
+    return run(concretecolumn.analyze, model)
+
+
+@app.post("/api/concrete/rebar-development")
+def concrete_rebar_development(model: dict = Body(...)):
+    return run(rebardev.analyze, model)
+
+
+@app.post("/api/loads/snow")
+def loads_snow(model: dict = Body(...)):
+    return run(snow.analyze, model)
+
+
+@app.post("/api/loads/windcc")
+def loads_windcc(model: dict = Body(...)):
+    return run(windcc.analyze, model)
 
 
 @app.post("/api/general-beam")

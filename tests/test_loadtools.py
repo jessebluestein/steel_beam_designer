@@ -181,3 +181,16 @@ def test_torsion_closed_forms():
     assert client.post("/api/torsion", json=dict(shape="W12x58", length=16, point_loads=[dict(x=8, P=8, e=4)])).status_code == 200
     assert client.post("/api/torsion", json=dict(shape="HSS6x4x1/4", length=16, point_loads=[dict(x=8, P=8, e=4)])).status_code == 400
     assert client.post("/api/retainingwall", json={}).status_code == 200
+
+
+def test_load_groups():
+    from steeldesign import loadgroups as lg
+    r = lg.analyze(dict(groups=[dict(name="Roof", slope=12, items=[dict(name="a", type="D", psf=10), dict(name="b", type="Lr", psf=20), dict(name="c", type="D", psf=2, mult=3)])],
+                        members=[dict(name="B1", group="Roof", width=10, length=20)]))
+    g = r["groups"][0]
+    assert g["totals"]["D"] == pytest.approx(16 * 2**0.5) and g["totals"]["Lr"] == 20
+    m = r["members"][0]
+    assert m["klf"]["Lr"] == pytest.approx(0.2) and m["kips"]["Lr"] == pytest.approx(4.0)
+    with pytest.raises(DesignError):
+        lg.analyze(dict(groups=[dict(name="A", items=[])], members=[dict(group="B", width=1)]))
+    assert client.get("/api/loads/groups/library").json()["dead"]
