@@ -164,6 +164,10 @@ def _solve(fr, by, factors, second_order, alpha=1.0):
         for e, q in by[t]["w"].items():
             w[e] = w.get(e, 0.0) + alpha * f * q
     r = fr.solve({n: tuple(v) for n, v in nodal.items()}, w, second_order=second_order)
+    span = max(max(abs(v) for v in n) for n in fr.nodes) + 1.0
+    if not np.all(np.isfinite(r["U"])) or float(np.abs(r["U"][:, :2]).max()) > 10 * span:
+        raise DesignError("The model is unstable: it is a mechanism or is missing a support. Check the supports and "
+                          "the member end releases.")
     return {"U": r["U"] / alpha, "forces": [f / alpha for f in r["forces"]],
             "R": {n: v / alpha for n, v in r["reactions"].items()}, "w": {e: q / alpha for e, q in w.items()},
             "iterations": r["iterations"]}
@@ -310,7 +314,9 @@ def analyze(model: dict) -> dict:
         "flexure uses the entered unbraced length (default the member length) with Cb from the moment diagram.",
         "No stiffness reduction or notional loads are applied: for a design by the direct analysis method include notional "
         "loads as joint loads and review the stiffness reduction of AISC 360-22 C2.3, or use the moment frame module.",
-        "Member loads act vertically (gravity direction) per foot of member length. Connections, joints, net section and "
+"Members pinned at both ends are checked for axial force only: bending from their own weight or from loads placed "
+        "along them is reported but not included in the check.",
+                "Member loads act vertically (gravity direction) per foot of member length. Connections, joints, net section and "
         "local effects are not checked. Members without a database shape are analysed but not designed.",
     ]
     if method == "ASD":

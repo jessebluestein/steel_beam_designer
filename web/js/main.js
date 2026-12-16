@@ -33,12 +33,13 @@ import { concreteColumn } from "./modules/concretecolumn.js";
 import { rebarDev } from "./modules/rebardev.js";
 import { snow } from "./modules/snow.js";
 import { windcc } from "./modules/windcc.js";
+import { frameGen } from "./modules/framegen.js";
 import { generalBeam } from "./modules/genbeam.js";
 import { sectionProps } from "./modules/sectionprops.js";
 import { concreteBeam } from "./modules/concretebeam.js";
 import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [loadGroups, seismic, wind, windcc, snow, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, steelTorsion, column, tension, momentFrame, bracedFrame, concreteBeam, concreteColumn, rebarDev, slenderWall, masonryWall, concreteShearWall, masonryShearWall, woodColumn, woodShearWall, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, pileGroup, slabOnGrade, elasticBeam, retainingWall, generalBeam, sectionProps, shapesBrowser, calcPackage];
+const MODULES = [loadGroups, seismic, wind, windcc, snow, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, steelTorsion, column, tension, momentFrame, bracedFrame, concreteBeam, concreteColumn, rebarDev, slenderWall, masonryWall, concreteShearWall, masonryShearWall, woodColumn, woodShearWall, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, pileGroup, slabOnGrade, elasticBeam, retainingWall, generalBeam, frameGen, sectionProps, shapesBrowser, calcPackage];
 setRegistry(MODULES);
 
 const theme = store.get("theme", "light");
