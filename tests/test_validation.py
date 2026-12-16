@@ -265,3 +265,17 @@ def test_shear_tab_coped_beam_checks_present():
                               "a": 3, "w": 0.25, "cope_top": 10, "cope_depth": 1.5})
     gb = lambda res: next(c for c in res["checks"] if c["name"].startswith("Coped web local"))["capacity"]
     assert gb(deep) < gb(r)       # longer cope buckles at lower moment
+
+
+def test_double_angle_angle_limit_states():
+    from steeldesign.connections import double_angle
+    r = double_angle.analyze({"beam": "W18x50", "Ru": 60, "n": 4, "s": 3, "db": 0.75,
+                              "angle": "L4x3-1/2x5/16", "Lev": 1.25, "g_beam": 2.25, "g_support": 2.5})
+    cap = {c["name"]: c["capacity"] for c in r["checks"]}
+    # 2 angles, L = 11.5, t = 0.313 (tabulated), A36: yield 2(0.6)(36)(11.5)(0.313)
+    assert cap["Angle shear yielding"] == pytest.approx(2 * 0.6 * 36 * 11.5 * 0.313, rel=1e-4)
+    # rupture 2(0.75)(0.6)(58)(11.5 - 4(13/16 + 1/16))(0.313)
+    assert cap["Angle shear rupture"] == pytest.approx(2 * 0.75 * 0.6 * 58 * (11.5 - 4 * 0.875) * 0.313, rel=1e-4)
+    # bolt double shear 4 x 2 x 17.9
+    assert cap["Bolts at beam web: shear"] == pytest.approx(143.1, abs=0.2)
+    assert r["ok"]

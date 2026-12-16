@@ -5,13 +5,14 @@ import column from "./modules/column.js";
 import composite from "./modules/composite.js";
 import tension from "./modules/tension.js";
 import shearTab from "./modules/sheartab.js";
+import doubleAngle from "./modules/doubleangle.js";
 import boltGroup from "./modules/boltgroup.js";
 import weldGroup from "./modules/weldgroup.js";
 import basePlate from "./modules/baseplate.js";
 import bearingPlate from "./modules/bearingplate.js";
 import shapesBrowser from "./modules/shapes.js";
 
-const MODULES = [beam, composite, column, tension, shearTab, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser];
+const MODULES = [beam, composite, column, tension, shearTab, doubleAngle, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser];
 
 const theme = store.get("theme", "light");
 document.documentElement.dataset.theme = theme;

@@ -31,6 +31,70 @@ def _block_shear(Agv, Anv, Ant, Fy, Fu, Ubs=1.0):
     return 0.75 * rn
 
 
+def beam_web_checks(beam, Ru, n, s, dh, Lev_b, Leh_b, cope_c, cope_dc, setback, steps):
+    """Supported-beam web checks at a bolted end connection: shear (uncoped) or, for a
+    top-coped beam, shear yielding and rupture, block shear and cope flexure (Manual Part 9)."""
+    checks = []
+    bs = beam.s
+    tw, d = bs["tw"], bs["d"]
+    dn = dh + 1 / 16                      # hole width for net area (B4.3b)
+    vb = beam.shear("x")
+    steps.head("Beam web")
+    if cope_dc > 0:
+        # coped beam: net section shear and block shear at the web
+        ho = d - cope_dc
+        Agv_w = ho * tw
+        Anv_w = (Lev_b + (n - 1) * s - (n - 0.5) * dn) * tw
+        sy_w = 1.0 * 0.6 * beam.Fy * Agv_w
+        checks.append(check("Beam web shear yielding at cope", Ru, sy_w, ref="AISC 360-22 J4.2", unit="kip"))
+        Agv_bw = (Lev_b + (n - 1) * s) * tw
+        Ant_bw = (Leh_b - dn / 2) * tw
+        bsw = _block_shear(Agv_bw, Anv_w, Ant_bw, beam.Fy, beam.Fu)
+        checks.append(check("Beam web block shear (coped)", Ru, bsw, ref="AISC 360-22 J4.3", unit="kip"))
+        steps.add("Beam web block shear φRn", bsw, "kip", ref="Eq. J4-5")
+        # net section shear rupture through the bolt line at the cope
+        Anv_net = (ho - n * dn) * tw
+        sr_w = 0.75 * 0.6 * beam.Fu * Anv_net
+        steps.add("Web net shear rupture φ0.6Fu·(ho − n(dh + 1/16))·tw", sr_w, "kip", ref="Eq. J4-4")
+        checks.append(check("Beam web shear rupture at cope", Ru, sr_w, ref="AISC 360-22 J4.2(b)", unit="kip"))
+        if cope_c > 0:
+            # remaining tee (bottom flange + web) at the cope face
+            tf_b, bf_b = bs["tf"], bs["bf"]
+            hw = ho - tf_b
+            A_t = bf_b * tf_b + hw * tw
+            yb = (bf_b * tf_b * tf_b / 2 + hw * tw * (tf_b + hw / 2)) / A_t      # from bottom
+            I_t = (bf_b * tf_b ** 3 / 12 + bf_b * tf_b * (yb - tf_b / 2) ** 2
+                   + tw * hw ** 3 / 12 + hw * tw * (tf_b + hw / 2 - yb) ** 2)
+            Snet = I_t / (ho - yb)                                               # to the cut (top) edge
+            setback = num(setback, "Beam setback", 0, 2, default=0.5)
+            e_c = cope_c + setback
+            # local web buckling of a beam coped at the top flange (Manual Part 9, Cheng et al.)
+            f = 2 * cope_c / d if cope_c / d <= 1.0 else 1 + cope_c / d
+            k = 2.2 * (ho / cope_c) ** 1.65 if cope_c / ho <= 1.0 else 2.2 * ho / cope_c
+            Fcr = min(26210 * (tw / ho) ** 2 * f * k, beam.Fy)
+            phiMn_c = 0.90 * Fcr * Snet
+            phiMn_r = 0.75 * beam.Fu * Snet
+            steps.head("Coped beam flexure (Manual Part 9)")
+            steps.add("Snet (tee at cope)", Snet, "in³")
+            steps.add("e = c + setback", e_c, "in")
+            steps.add("f, k", f"{f:.3f}, {k:.3f}")
+            steps.add("Fcr = 26,210(tw/ho)²·f·k ≤ Fy", Fcr, "ksi")
+            steps.add("φMn = 0.90·Fcr·Snet", phiMn_c, "kip-in")
+            checks.append(check("Coped web local buckling / yielding", Ru * e_c, phiMn_c,
+                                ref="Manual Part 9", unit="kip-in"))
+            checks.append(check("Coped section flexural rupture", Ru * e_c, phiMn_r,
+                                ref="Manual Part 9", unit="kip-in"))
+            if cope_c > 2 * d or cope_dc > d / 2:
+                checks.append(limit("Cope within c ≤ 2d and dc ≤ d/2 (buckling method range)",
+                                    0, 1, ref="Manual Part 9", note="Outside the range of the method; "
+                                    "use a stiffened or reinforced cope."))
+    else:
+        checks.append(check("Beam web shear", Ru, vb["phiVn"], ref=f"AISC 360-22 {vb['eq']}", unit="kip"))
+        steps.add("Beam φVn", vb["phiVn"], "kip", ref=f"Eq. {vb['eq']}")
+
+    return checks
+
+
 def analyze(model: dict) -> dict:
     steps = Steps()
     beam = Member(model.get("beam") or "W16x26", model.get("beam_grade"))
@@ -58,6 +122,7 @@ def analyze(model: dict) -> dict:
     tw, d = bs["tw"], bs["d"]
     dh = B.hole_dia(db, "STD")             # across load (vertical) direction
     dh_v = dh                               # SSL slots horizontal: vertical dimension is std
+    dn_v = dh_v + 1 / 16                    # hole width for net area (B4.3b)
     L = (n - 1) * s + 2 * Lev               # plate length
     T = d - 2 * bs["kdes"]
     checks = []
@@ -123,7 +188,7 @@ def analyze(model: dict) -> dict:
 
     # ---- plate
     Agv = L * tp
-    Anv = (L - n * dh_v) * tp
+    Anv = (L - n * dn_v) * tp
     sy = 1.00 * 0.6 * pl["Fy"] * Agv                                               # J4-3
     sr = 0.75 * 0.6 * pl["Fu"] * Anv                                               # J4-4
     steps.head("Shear plate")
@@ -133,15 +198,16 @@ def analyze(model: dict) -> dict:
     checks.append(check("Plate shear rupture", Ru, sr, ref="AISC 360-22 J4.2(b)", unit="kip"))
     # block shear: vertical shear plane along bolt line, tension plane to plate edge
     Agv_b = (L - Lev) * tp
-    Anv_b = (L - Lev - (n - 0.5) * dh_v) * tp
-    Ant_b = (Leh - B.hole_dia(db, holes) / 2 if holes != "SSL" else Leh - B.slot_length(db, "SSL") / 2) * tp
+    Anv_b = (L - Lev - (n - 0.5) * dn_v) * tp
+    w_h = B.hole_dia(db, holes) if holes != "SSL" else B.slot_length(db, "SSL")   # hole length along the tension plane
+    Ant_b = (Leh - (w_h + 1 / 16) / 2) * tp
     bsp = _block_shear(Agv_b, Anv_b, Ant_b, pl["Fy"], pl["Fu"])
     steps.add("Plate block shear φRn", bsp, "kip", ref="Eq. J4-5")
     checks.append(check("Plate block shear", Ru, bsp, ref="AISC 360-22 J4.3", unit="kip"))
     # flexure of plate at the bolt line (Mu = Ru * a) — Manual Part 10
     Zg = tp * L ** 2 / 4
     ys = [abs((i - (n - 1) / 2) * s) for i in range(n)]
-    Znet = Zg - tp * dh_v * sum(ys)
+    Znet = Zg - tp * dn_v * sum(ys)
     Mu = Ru * a
     phiMn_y = 0.90 * pl["Fy"] * Zg
     phiMn_r = 0.75 * pl["Fu"] * Znet
@@ -162,61 +228,8 @@ def analyze(model: dict) -> dict:
     checks.append(limit("Minimum fillet size (Table J2.4)", w, min_fillet(tp), ref="AISC 360-22 Table J2.4", unit="in"))
 
     # ---- beam web
-    vb = beam.shear("x")
-    steps.head("Beam web")
-    if cope_dc > 0:
-        # coped beam: net section shear and block shear at the web
-        ho = d - cope_dc
-        Agv_w = ho * tw
-        if Lev_b is None:
-            Lev_b = Lev
-        Anv_w = (Lev_b + (n - 1) * s - (n - 0.5) * dh) * tw
-        sy_w = 1.0 * 0.6 * beam.Fy * Agv_w
-        checks.append(check("Beam web shear yielding at cope", Ru, sy_w, ref="AISC 360-22 J4.2", unit="kip"))
-        Agv_bw = (Lev_b + (n - 1) * s) * tw
-        Ant_bw = (Leh_b - dh / 2) * tw
-        bsw = _block_shear(Agv_bw, Anv_w, Ant_bw, beam.Fy, beam.Fu)
-        checks.append(check("Beam web block shear (coped)", Ru, bsw, ref="AISC 360-22 J4.3", unit="kip"))
-        steps.add("Beam web block shear φRn", bsw, "kip", ref="Eq. J4-5")
-        # net section shear rupture through the bolt line at the cope
-        Anv_net = (ho - n * dh) * tw
-        sr_w = 0.75 * 0.6 * beam.Fu * Anv_net
-        steps.add("Web net shear rupture φ0.6Fu·(ho − n·dh)·tw", sr_w, "kip", ref="Eq. J4-4")
-        checks.append(check("Beam web shear rupture at cope", Ru, sr_w, ref="AISC 360-22 J4.2(b)", unit="kip"))
-        if cope_c > 0:
-            # remaining tee (bottom flange + web) at the cope face
-            tf_b, bf_b = bs["tf"], bs["bf"]
-            hw = ho - tf_b
-            A_t = bf_b * tf_b + hw * tw
-            yb = (bf_b * tf_b * tf_b / 2 + hw * tw * (tf_b + hw / 2)) / A_t      # from bottom
-            I_t = (bf_b * tf_b ** 3 / 12 + bf_b * tf_b * (yb - tf_b / 2) ** 2
-                   + tw * hw ** 3 / 12 + hw * tw * (tf_b + hw / 2 - yb) ** 2)
-            Snet = I_t / (ho - yb)                                               # to the cut (top) edge
-            setback = num(model.get("setback"), "Beam setback", 0, 2, default=0.5)
-            e_c = cope_c + setback
-            # local web buckling of a beam coped at the top flange (Manual Part 9, Cheng et al.)
-            f = 2 * cope_c / d if cope_c / d <= 1.0 else 1 + cope_c / d
-            k = 2.2 * (ho / cope_c) ** 1.65 if cope_c / ho <= 1.0 else 2.2 * ho / cope_c
-            Fcr = min(26210 * (tw / ho) ** 2 * f * k, beam.Fy)
-            phiMn_c = 0.90 * Fcr * Snet
-            phiMn_r = 0.75 * beam.Fu * Snet
-            steps.head("Coped beam flexure (Manual Part 9)")
-            steps.add("Snet (tee at cope)", Snet, "in³")
-            steps.add("e = c + setback", e_c, "in")
-            steps.add("f, k", f"{f:.3f}, {k:.3f}")
-            steps.add("Fcr = 26,210(tw/ho)²·f·k ≤ Fy", Fcr, "ksi")
-            steps.add("φMn = 0.90·Fcr·Snet", phiMn_c, "kip-in")
-            checks.append(check("Coped web local buckling / yielding", Ru * e_c, phiMn_c,
-                                ref="Manual Part 9", unit="kip-in"))
-            checks.append(check("Coped section flexural rupture", Ru * e_c, phiMn_r,
-                                ref="Manual Part 9", unit="kip-in"))
-            if cope_c > 2 * d or cope_dc > d / 2:
-                checks.append(limit("Cope within c ≤ 2d and dc ≤ d/2 (buckling method range)",
-                                    0, 1, ref="Manual Part 9", note="Outside the range of the method; "
-                                    "use a stiffened or reinforced cope."))
-    else:
-        checks.append(check("Beam web shear", Ru, vb["phiVn"], ref=f"AISC 360-22 {vb['eq']}", unit="kip"))
-        steps.add("Beam φVn", vb["phiVn"], "kip", ref=f"Eq. {vb['eq']}")
+    checks += beam_web_checks(beam, Ru, n, s, dh, Lev_b if Lev_b is not None else Lev, Leh_b,
+                              cope_c, cope_dc, model.get("setback"), steps)
 
     sm = summarize(checks)
     notes = [
