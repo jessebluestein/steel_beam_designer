@@ -45,11 +45,11 @@ function template(t) {
   const { kind, span, height, panels } = t;
   if (kind === "portal") return {
     joints: [{ x: 0, y: 0, support: "pin" }, { x: 0, y: height, support: "free" }, { x: span, y: height, support: "free" }, { x: span, y: 0, support: "pin" }],
-    members: [{ i: 1, j: 2, shape: "W10x45" }, { i: 2, j: 3, shape: "W16x40" }, { i: 3, j: 4, shape: "W10x45" }],
-    joint_loads: [{ joint: 2, type: "W", Fx: 8, Fy: 0, M: 0 }], member_loads: [{ member: 2, type: "D", w: 0.8 }, { member: 2, type: "L", w: 1.0 }] };
+    members: [{ i: 1, j: 2, shape: "W14x90" }, { i: 2, j: 3, shape: "W24x76", Lb: 6 }, { i: 3, j: 4, shape: "W14x90" }],
+    joint_loads: [{ joint: 2, type: "W", Fx: 8, Fy: 0, M: 0 }], member_loads: [{ member: 2, type: "D", w: 0.4 }, { member: 2, type: "L", w: 0.5 }] };
   if (kind === "gable") return {
     joints: [{ x: 0, y: 0, support: "pin" }, { x: 0, y: height, support: "free" }, { x: span / 2, y: +(height + span / 8).toFixed(3), support: "free" }, { x: span, y: height, support: "free" }, { x: span, y: 0, support: "pin" }],
-    members: [{ i: 1, j: 2, shape: "W12x53" }, { i: 2, j: 3, shape: "W16x40" }, { i: 3, j: 4, shape: "W16x40" }, { i: 4, j: 5, shape: "W12x53" }],
+    members: [{ i: 1, j: 2, shape: "W14x90" }, { i: 2, j: 3, shape: "W21x62", Lb: 6 }, { i: 3, j: 4, shape: "W21x62", Lb: 6 }, { i: 4, j: 5, shape: "W14x90" }],
     joint_loads: [{ joint: 2, type: "W", Fx: 6, Fy: 0, M: 0 }], member_loads: [{ member: 2, type: "D", w: 0.4 }, { member: 3, type: "D", w: 0.4 }, { member: 2, type: "S", w: 0.6 }, { member: 3, type: "S", w: 0.6 }] };
   const tr = truss(kind, span, height, panels, "HSS6x6x1/4", "HSS4x4x1/4");
   const jl = [];
@@ -146,7 +146,7 @@ export const frameGen = simpleModule({
         { key: "i", label: "From", type: "num", width: "52px" }, { key: "j", label: "To", type: "num", width: "52px" },
         { key: "shape", label: "Shape or 'custom'", type: "text" },
         { key: "rel_i", label: "Start", type: "select", options: YN }, { key: "rel_j", label: "End", type: "select", options: YN },
-        { key: "Lb", label: "Lb (ft)", type: "num", placeholder: "L" }, { key: "A", label: "A (in²)", type: "num", placeholder: "custom" }, { key: "I", label: "I (in⁴)", type: "num", placeholder: "custom" },
+        { key: "Lb", label: "Lb (ft)", type: "num", placeholder: "L" }, { key: "Ky", label: "Ky", type: "num", placeholder: "1" }, { key: "A", label: "A (in²)", type: "num", placeholder: "custom" }, { key: "I", label: "I (in⁴)", type: "num", placeholder: "custom" },
       ], on, { addLabel: "Member", newRow: () => ({ i: 1, j: 2, shape: "W12x26", rel_i: "", rel_j: "" }) })),
         { hint: "any database shape (W, HSS, pipe, C, L, WT, 2L); 'custom' uses the typed A and I and is not designed" }),
       card("Joint loads", h("div", { class: "scroll-x" }, rowTable(s.joint_loads, [

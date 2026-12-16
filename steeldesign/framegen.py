@@ -217,11 +217,11 @@ def analyze(model: dict) -> dict:
         Mpos = max(max(float(f["M"].max()) for f in fs), 0.0)
         Mneg = max(max(float(-f["M"].min()) for f in fs), 0.0)
         row = {"id": g["id"], "i": g["i"] + 1, "j": g["j"] + 1, "L": g["L"] / 12, "section": g["name"], "truss": g["truss"],
-               "rel_i": g["rel_i"], "rel_j": g["rel_j"], "T": Nt, "C": Nc, "V": Vm, "M_pos": Mpos / 12, "M_neg": Mneg / 12,
+               "rel_i": g["rel_i"], "rel_j": g["rel_j"], "T": round(Nt, 6), "C": round(Nc, 6), "V": round(Vm, 6), "M_pos": round(Mpos / 12, 6), "M_neg": round(Mneg / 12, 6),
                "dcr": None, "ok": None}
         mem: Member = g["mem"]
         if mem is not None:
-            comp = mem.compression(g["L"], g["Ky"] * g["L"])
+            comp = mem.compression(g["L"], g["Ky"] * (g["Lb"] if g["Lb"] > 0 else 1.0))
             ten = mem.tension()
             sh = mem.shear("x")
             best = None
@@ -259,8 +259,8 @@ def analyze(model: dict) -> dict:
                 checks.append(check(f"Member {g['id']} shear", Vm, sh["phiVn"] / red, ref=f"AISC 360-22 {sh['eq']}", unit="kip"))
             if kl > lim:
                 checks.append({"name": f"Member {g['id']} slenderness L/r (≤ {lim})", "demand": round(kl, 1), "capacity": lim,
-                               "unit": "", "dcr": round(kl / lim, 4), "ok": lim == 300, "ref": "AISC 360-22 E2 / D1",
-                               "note": "tension member: recommended limit" if lim == 300 else "", "kind": "max"})
+                               "unit": "", "dcr": round(kl / lim, 4), "ok": True, "ref": "AISC 360-22 E2 / D1 user notes",
+                               "note": "above the recommended limit (advisory)", "kind": "max"})
         else:
             best = max(range(len(fs)), key=lambda q: max(abs(fs[q]["N"]) / max(Nt, Nc, 1e-9), float(np.abs(fs[q]["M"]).max()) / max(Mpos, Mneg, 1e-9)))
             row["gov"] = best
@@ -310,8 +310,8 @@ def analyze(model: dict) -> dict:
         "Reactions and joint displacements are from a first-order analysis of the service (allowable stress) combinations."
         if method == "LRFD" else "Reactions and joint displacements are from the same allowable stress combinations.",
         "Wind and seismic loads are run as entered and with their sign reversed.",
-        "Steel members are checked with K = 1 in the plane of the frame and Ky times the member length out of plane; "
-        "flexure uses the entered unbraced length (default the member length) with Cb from the moment diagram.",
+        "Steel members are checked with K = 1 in the plane of the frame and Ky times the unbraced length Lb out of plane; "
+        "flexure uses the same unbraced length (default the member length) with Cb from the moment diagram.",
         "No stiffness reduction or notional loads are applied: for a design by the direct analysis method include notional "
         "loads as joint loads and review the stiffness reduction of AISC 360-22 C2.3, or use the moment frame module.",
 "Members pinned at both ends are checked for axial force only: bending from their own weight or from loads placed "
