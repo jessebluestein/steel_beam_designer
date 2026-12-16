@@ -65,9 +65,11 @@ def test_two_sided_unblocked_and_gypsum():
     assert sw.sheathing(dict(m, blocked=False, field_spacing=6, stud_spacing=16))["cub"] == 0.8
     with pytest.raises(DesignError):
         sw.sheathing(dict(m, blocked=False, spacing=4))
-    # gypsum on the back face adds for wind only (1/2 in, 7 in fasteners, blocked, studs 16 in: 250 plf)
+    # gypsum on the back face adds for wind only (1/2 in, 7 in fasteners, studs 16 in: unblocked 200, blocked 250 plf)
     g = sw.sheathing(dict(m, sides="gyp", stud_spacing=16))
-    assert g["vn_wind"] == 730 + 250 and g["vn_seismic"] == 730
+    assert g["vn_wind"] == 730 + 200 and g["vn_seismic"] == 730 and g["gyp_max_ar"] == 1.5
+    assert sw.sheathing(dict(m, sides="gyp", stud_spacing=16, gyp_blocked=True))["vn_wind"] == 730 + 250
+    assert sw.sheathing(dict(m, sides="gyp"))["vn_wind"] == 730 + 150          # studs at 24 in
     # gypsum alone: 1/2 in unblocked at 7 in, studs 16 in = 200 plf (2 x the IBC ASD 100 plf); 24 in studs 150 plf
     gy = sw.sheathing({"material": "gypsum", "spacing": 7, "blocked": False, "stud_spacing": 16})
     assert gy["vn_seismic"] == 200 and gy["Ga"] is None and gy["max_ar"] == 1.5
@@ -293,3 +295,11 @@ def test_result_is_json_safe_and_cited():
     assert [s["x"] for s in r["segments"]] == [0, 12, 22]
     with pytest.raises(DesignError):
         sw.analyze(dict(BASE, length=30, segments=[{"x": 0, "b": 6}, {"x": 4, "b": 4}]))
+
+
+def test_gypsum_back_face_dropped_on_narrow_segment():
+    # 8 ft high, one 3 ft segment (h/bs = 2.67): the gypsum face is not counted
+    m = {"height": 8, "length": 3, "grade": "Sheathing", "thickness": "15/32", "nail": "10d", "spacing": 4,
+         "sides": "gyp", "V_wind": 1000}
+    row = sw.analyze(m)["cases"]["wind"]["segments"][0]
+    assert row["v_allow"] == pytest.approx(1290 * 0.75 / 2, rel=1e-6)

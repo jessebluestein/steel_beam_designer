@@ -207,7 +207,7 @@ def as_required(Mu, b, d, fc, fy, phi=0.9):
 def as_min_ratio(fy):
     """Minimum flexural / shrinkage and temperature steel ratio on the gross area
     (ACI 318-19 7.6.1.1, 8.6.1.1, 24.4.3.2)."""
-    return 0.0020 if fy < 60000 else max(0.0018 * 60000 / fy, 0.0014)
+    return 0.0018
 
 
 def lambda_s(d):
@@ -260,11 +260,21 @@ def hook_development(size, fc, fy, side_cover, spacing, lam=1.0):
     return {"ld": max(ldh, 8 * db, 6.0), "psi_r": psi_r, "psi_o": psi_o, "psi_c": psi_c}
 
 
-def punching_section(L, B, xc, zc, hx, hz, d):
+def punching_section(L, B, xc, zc, hx, hz, d, drop=()):
     """Critical section for two-way shear at d/2 from the loaded area (ACI 22.6.4.1), cut
-    off at the footing edges. Plan dimensions in ft, d in inches. Section properties in inches."""
+    off at the footing edges. Sides named in drop are left out and the adjoining sides run to
+    that footing edge (the edge and corner sections that can have a smaller bo).
+    Plan dimensions in ft, d in inches. Section properties in inches."""
     e = d / 24.0
     xa, xb, za, zb = xc - hx - e, xc + hx + e, zc - hz - e, zc + hz + e
+    if "x-" in drop:
+        xa = -L / 2
+    if "x+" in drop:
+        xb = L / 2
+    if "z-" in drop:
+        za = -B / 2
+    if "z+" in drop:
+        zb = B / 2
     tol = 1e-9
     sides = {"x-": xa > -L / 2 + tol, "x+": xb < L / 2 - tol, "z-": za > -B / 2 + tol, "z+": zb < B / 2 - tol}
     xa, xb, za, zb = max(xa, -L / 2), min(xb, L / 2), max(za, -B / 2), min(zb, B / 2)
@@ -306,6 +316,24 @@ def punching_section(L, B, xc, zc, hx, hz, d):
             "Jz": Jz, "Jx": Jx, "alpha_s": alpha, "kind": kind, "b1": b1, "b2": b2,
             "gamma_v_z": 1 - 1 / (1 + (2 / 3) * math.sqrt(b1 / b2)),      # moment that varies shear along x
             "gamma_v_x": 1 - 1 / (1 + (2 / 3) * math.sqrt(b2 / b1))}
+
+
+def punching_sections(L, B, xc, zc, hx, hz, d):
+    """The section at d/2 plus the edge and corner sections formed by running to a footing edge."""
+    out, seen = [], set()
+    drops = [(), ("x-",), ("x+",), ("z-",), ("z+",), ("x-", "z-"), ("x-", "z+"), ("x+", "z-"), ("x+", "z+")]
+    for dr in drops:
+        ps = punching_section(L, B, xc, zc, hx, hz, d, dr)
+        if ps is None or (dr and ps["kind"] == "strip"):
+            continue
+        key = tuple(round(v, 6) for v in ps["rect"])
+        if key not in seen:
+            seen.add(key)
+            out.append(ps)
+    if len(out) > 1:                          # keep the d/2 section and the shortest alternative, if shorter
+        alt = min(out[1:], key=lambda q: q["bo"])
+        out = out[:1] + ([alt] if alt["bo"] < out[0]["bo"] - 1e-6 else [])
+    return out
 
 
 def _fs(name, fs, fs_min, ref, note=""):
@@ -465,10 +493,10 @@ def _strength(g, combo):
         Vzp = _net(g, p, w, -big, big, zp + dz, big)[0]
         Vzm = _net(g, p, w, -big, big, -big, zm - dz)[0]
         out.update(Mz_faces=(Mzm, Mzp), Vz_faces=(Vzm, Vzp))
-        ps = g["punch"]
-        if ps:
+        alts = []
+        Ft, Ftx, Ftz = _net(g, p, w, -big, big, -big, big) if g["punch_alts"] else (0, 0, 0)
+        for ps in g["punch_alts"]:
             xa, xb, za, zb = ps["rect"]
-            Ft, Ftx, Ftz = _net(g, p, w, -big, big, -big, big)
             Fi, Fix, Fiz = _net(g, p, w, xa, xb, za, zb)
             Vu = Ft - Fi
             Mz_sc = ((Ftx - Fix) - ps["xbar"] * Vu) * 12          # kip-in, varies shear along x
@@ -481,7 +509,9 @@ def _strength(g, combo):
                     v = v0 + ps["gamma_v_z"] * Mz_sc * (x - ps["xbar"]) * 12 / ps["Jz"] \
                         + ps["gamma_v_x"] * Mx_sc * (z - ps["zbar"]) * 12 / ps["Jx"]
                     vmax = max(vmax, abs(v))
-            out.update(Vu2=Vu, Mz_sc=Mz_sc, Mx_sc=Mx_sc, vu=vmax * 1000, vu_direct=v0 * 1000)
+            alts.append(dict(Vu2=Vu, Mz_sc=Mz_sc, Mx_sc=Mx_sc, vu=vmax * 1000, vu_direct=v0 * 1000))
+        if alts:
+            out.update(alts[0], punch_alts=alts)
     return out
 
 
@@ -594,7 +624,8 @@ def _normalize(m):
     t = g["h"] / 12
     pas = g["pp"] * (g["hs"] + g["Df"]) / 2 * t              # kip per ft of footing face
     g["Ppx"], g["Ppz"] = pas * g["B"], pas * g["L"]
-    g["punch"] = punching_section(g["L"], g["B"], g["xc"], g["zc"], g["hx"], g["hz"], g["d"])
+    g["punch_alts"] = punching_sections(g["L"], g["B"], g["xc"], g["zc"], g["hx"], g["hz"], g["d"])
+    g["punch"] = g["punch_alts"][0] if g["punch_alts"] else None
     return g
 
 
@@ -667,7 +698,7 @@ def _flexure_checks(g, checks, steps, lab, Mu, combo, bars, b, d, span_avail, su
     checks.append(limit(f"Minimum steel, bars along {lab}", bars["As"], amin, unit="in²", ref="ACI 318-19 7.6.1.1 / 8.6.1.1"))
     s = bars["spacing"]
     if s is not None:
-        smax = min(3 * h, 18.0)
+        smax = min((3 if g.get("strip") else 2) * h, 18.0)
         checks.append(limit(f"Bar spacing, bars along {lab}", s, smax, unit="in", kind="max", ref="ACI 318-19 7.7.2.3 / 8.7.2.2"))
         clear_min = max(1.0, bars["db"])
         checks.append(limit(f"Clear spacing, bars along {lab}", s - bars["db"], clear_min, unit="in", ref="ACI 318-19 25.2.1"))
@@ -826,8 +857,15 @@ def analyze(model: dict) -> dict:
         ps = g["punch"]
         if ps:
             beta = max(g["ax"], g["az"]) / min(g["ax"], g["az"])
-            tw = vc_two_way(fc, g["d"], ps["bo"], beta, ps["alpha_s"], g["lam"], g["size_effect"])
-            w = max((r for r in good if "vu" in r), key=lambda r: r["vu"])
+            best = None                       # section with the highest vu / φvc (22.6.4.1: minimum bo governs)
+            for i, sec in enumerate(g["punch_alts"]):
+                tw_i = vc_two_way(fc, g["d"], sec["bo"], beta, sec["alpha_s"], g["lam"], g["size_effect"])
+                w_i = max((r for r in good if "punch_alts" in r), key=lambda r: r["punch_alts"][i]["vu"])
+                ratio = w_i["punch_alts"][i]["vu"] / tw_i["vc"]
+                if best is None or ratio > best[0] * 1.0001:
+                    best = (ratio, sec, tw_i, {**w_i["punch_alts"][i], "name": w_i["name"]}, i)
+            _, ps, tw, w, alt_i = best
+            g["punch"] = ps
             steps.head("Two-way (punching) shear")
             steps.add("Critical section at d/2", f"{ps['b1']:.2f} × {ps['b2']:.2f}", "in",
                       expr=f"{ps['kind']} ({len(ps['segs'])} sides), d = {g['d']:.2f} in", ref="ACI 22.6.4.1")
@@ -847,7 +885,7 @@ def analyze(model: dict) -> dict:
             steps.add("φvc = 0.75·vc", 0.75 * tw["vc"], "psi")
             checks.append(check(f"Two-way shear ({w['name']})", w["vu"], 0.75 * tw["vc"], unit="psi",
                                 ref=f"ACI 318-19 Table 22.6.5.2({tw['governs']}), 8.4.4.2",
-                                note=f"{ps['kind']} section, bo = {ps['bo']:.1f} in" + (", with unbalanced moment" if w["vu"] > w["vu_direct"] * 1.001 else "")))
+                                note=f"{ps['kind']} section{' run to the footing edge' if alt_i else ''}, bo = {ps['bo']:.1f} in" + (", with unbalanced moment" if w["vu"] > w["vu_direct"] * 1.001 else "")))
             res["punch"] = {"vu": w["vu"], "phivc": 0.75 * tw["vc"], "Vu": w["Vu2"], "bo": ps["bo"], "combo": w["name"],
                             "kind": ps["kind"], "rect": [round(v, 4) for v in ps["rect"]], "sides": ps["sides"]}
         # flexure
@@ -916,6 +954,9 @@ def analyze(model: dict) -> dict:
     if g["short_term"] > 1:
         notes.append("A short-term bearing increase is applied to combinations with wind or seismic. IBC 1806.1 permits it only with the "
                      "alternative basic combinations of 1605.2 or where the geotechnical report allows it.")
+    if len(g["punch_alts"]) > 1:
+        notes.append("Two-way shear is checked on the section at d/2 and on the shorter section that runs to the nearest "
+                     "footing edge (ACI 22.6.4.1, minimum bo); the more severe is reported.")
     if g["punch"] is None:
         notes.append("The two-way critical section falls outside the footing on three or more sides; one-way shear governs.")
     return {"ok": sm["ok"], "max_dcr": sm["max_dcr"], "governing": sm["governing"], "checks": checks, "steps": steps.list(),

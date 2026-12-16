@@ -154,6 +154,7 @@ export default simpleModule({
         { key: "panel", label: "Panel type", type: "select", options: ["OSB", ["Plywood", "Plywood (3-ply)"]], show: () => wsp },
         { key: "sides", label: "Faces sheathed", type: "select", options: wsp ? [["one", "One face"], ["two", "Both faces, same"], ["gyp", "Panel + gypsum back"]] : [["one", "One face"], ["two", "Both faces"]] },
         { key: "blocked", label: "Blocked panel edges", type: "check" },
+        { key: "gyp_blocked", label: "Gypsum face blocked", type: "check", show: st => wsp && st.sides === "gyp" },
         { key: "field_spacing", label: "Field nail spacing", type: "select", numeric: true, options: [[12, "12 in o.c."], [6, "6 in o.c."]], show: st => wsp && !st.blocked },
         { key: "stud_spacing", label: "Stud spacing", type: "select", numeric: true, options: [12, 16, 24].map(v => [v, v + " in o.c."]) },
         { key: "species", label: "Framing species", type: "select", options: SPECIES, show: () => wsp },

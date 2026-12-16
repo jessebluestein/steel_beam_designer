@@ -285,3 +285,11 @@ def test_result_is_json_safe():
     json.dumps(r, allow_nan=False)
     assert {"ok", "max_dcr", "governing", "checks", "steps", "notes"} <= set(r)
     assert all(c["ref"] for c in r["checks"])
+
+
+def test_small_custom_lumber_and_reversed_wind():
+    r = wc.analyze({"custom": True, "kind": "sawn", "grade": "DF-L No.2", "b": 1.5, "d": 2.5, "height": 8, "lx": 8,
+                    "ly": 0, "P": {"D": 500}})
+    assert r["ok"]
+    r = wc.analyze({"member": "6x6 DF-L No.1 P&T", "height": 10, "P": {"D": 3000, "W": 4000}})
+    assert any(c["name"].startswith("Tension") and "reversed" in c["name"] for c in r["checks"])

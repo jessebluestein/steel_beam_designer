@@ -61,9 +61,9 @@ TIMBER = {
 # NDS Supplement Table 5B, members stressed primarily in axial tension or compression, Douglas Fir,
 # values for 4 or more laminations (Fbx without special tension laminations, depth to 15 in).
 GLULAM = {
-    "Comb. 2 DF (L2)": {"Fbx": 2000, "Fby": 1800, "Ft": 1250, "Fv": 265, "Fc_perp": 560, "Fc": 1950, "E": 1.6e6,
+    "Comb. 2 DF (L2)": {"Fbx": 1700, "Fby": 1800, "Ft": 1250, "Fv": 265, "Fc_perp": 560, "Fc": 1950, "E": 1.6e6,
                         "Emin": 850000, "G": 0.50},
-    "Comb. 3 DF (L2D)": {"Fbx": 2300, "Fby": 2100, "Ft": 1450, "Fv": 265, "Fc_perp": 650, "Fc": 2300, "E": 1.9e6,
+    "Comb. 3 DF (L2D)": {"Fbx": 2000, "Fby": 2100, "Ft": 1450, "Fv": 265, "Fc_perp": 650, "Fc": 2300, "E": 1.9e6,
                          "Emin": 1000000, "G": 0.50},
 }
 # Generic SCL: bending, shear, bearing and stiffness from wood.SCL plus typical published Fc and Ft.
@@ -236,9 +236,10 @@ def size_factors(mem):
             cf_b = cf_t = 1.1 if wide <= 4 else 1.0
             out["Fc"] = 1.05 if wide <= 4 else 1.0
         else:
-            cf_b = (_CF_FB4 if thin >= 4 else _CF_FB)[wide]
-            cf_t = _CF_FB[wide]
-            out["Fc"] = _CF_FC[wide]
+            wk = max(wide, 4)                 # Table 4A: widths 2, 3 and 4 in share one row
+            cf_b = (_CF_FB4 if thin >= 4 else _CF_FB)[wk]
+            cf_t = _CF_FB[wk]
+            out["Fc"] = _CF_FC[wk]
         out["Ft"] = cf_t
         cfu = _CFU.get(wide, (1.0, 1.0))[1 if thin >= 4 else 0] if wide >= 4 else 1.0
         x["CF"] = y["CF"] = cf_b
@@ -465,7 +466,12 @@ def analyze(model: dict) -> dict:
     if not loads:
         raise DesignError("No loads on the column.")
     settings = {"SDS": num(m.get("SDS"), "SDS", 0, 4, default=1.0), "rho": num(m.get("rho"), "ρ", 1.0, 1.5, default=1.0)}
-    combos = service_combos(set(loads), settings, gravity_wind_only=False)
+    combos = []
+    for c in service_combos(set(loads), settings, gravity_wind_only=False):   # wind as entered and reversed
+        combos.append(c)
+        if c["factors"].get("W"):
+            f = {**c["factors"], "W": -c["factors"]["W"]}
+            combos.append({**c, "name": c["name"] + " (W reversed)", "factors": f})
 
     # axis 1 = edgewise (larger section dimension), axis 2 = flatwise
     one, two = ("x", "y") if d >= b else ("y", "x")

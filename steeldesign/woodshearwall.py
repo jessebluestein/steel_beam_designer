@@ -92,7 +92,7 @@ def sheathing(m: dict) -> dict:
     spacing = int(num(m.get("spacing"), "Edge nail spacing", 2, 7, default=6))
     out = {"material": material, "blocked": blocked, "sides": sides, "spacing": spacing, "notes": [], "stud": stud}
 
-    def gyp(sp):
+    def gyp(sp, blocked=blocked):
         key = (blocked, 16 if (blocked or stud <= 16) else 24)
         if blocked and stud > 16:
             raise DesignError("Blocked 1/2 in gypsum wallboard values are for studs at 16 in o.c. or less.")
@@ -146,9 +146,12 @@ def sheathing(m: dict) -> dict:
     n = 2 if sides == "two" else 1
     vn_w = vn_s = vn1 * n
     if sides == "gyp":
-        g = gyp(7)
+        gb = bool(m.get("gyp_blocked", False)) and stud <= 16
+        g = gyp(7, gb)
         vn_w = vn1 + g
-        out["notes"].append(f"Gypsum wallboard on the opposite face adds {g} plf for wind only; for seismic the faces "
+        out.update(vn_gyp=g, gyp_max_ar=2.0 if gb else 1.5)
+        out["notes"].append(f"{'Blocked' if gb else 'Unblocked'} gypsum wallboard on the opposite face adds {g} plf for wind "
+                            f"only, on segments with h/bs of {out['gyp_max_ar']:g} or less; for seismic the faces "
                             "are not additive and the wood structural panel face is used alone (SDPWS 4.3.3.3.2).")
     if sides == "two":
         out["notes"].append("Same sheathing and nailing on both faces: vn and Ga are doubled (SDPWS 4.3.3.3.1). "
@@ -330,8 +333,11 @@ def analyze(model: dict) -> dict:
             else:
                 C = max(T + (1 + 0.14 * SDS) * PD,                             # 2.4.5 (8), (9)
                         0.75 * T + (1 + 0.105 * SDS) * PD + 0.75 * PL + (0.1 * PR if roof_type == "S" else 0.0))
+            vn_s = vn
+            if lc == "wind" and sh.get("vn_gyp") and s["ar"] > sh["gyp_max_ar"] + 1e-9:
+                vn_s = vn - sh["vn_gyp"]                                       # gypsum face not counted on a narrow segment
             rows.append({"id": s["id"], "b": s["b"], "ar": s["ar"], "factor": f, "F": Fi, "v": v,
-                         "v_allow": vn * f / OMEGA[lc], "vu": v / ASD_LOAD[lc], "phi_vn": PHI[lc] * vn * f,
+                         "v_allow": vn_s * f / OMEGA[lc], "vu": v / ASD_LOAD[lc], "phi_vn": PHI[lc] * vn_s * f,
                          "T_gross": T, "resist": r, "T_net": max(T - r, 0.0), "C": C})
         for r in rows:
             r["dcr"] = r["v"] / r["v_allow"]

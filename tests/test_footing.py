@@ -114,8 +114,8 @@ def test_as_required_inverts_flexure():
 
 
 def test_min_steel_ratio():
-    assert F.as_min_ratio(60000) == pytest.approx(0.0018) and F.as_min_ratio(40000) == pytest.approx(0.0020)
-    assert F.as_min_ratio(80000) == pytest.approx(0.0014)    # 0.0018·60/80 = 0.00135 → 0.0014 floor
+    # ACI 318-19: 0.0018·Ag for every grade
+    assert all(F.as_min_ratio(fy) == pytest.approx(0.0018) for fy in (40000, 60000, 80000))
 
 
 def test_one_way_shear_table_22_5_5_1():
