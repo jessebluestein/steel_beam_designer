@@ -1,0 +1,183 @@
+"""Steel Designer web server: JSON API over the steeldesign engine plus the static site.
+
+Run:  uvicorn server.app:app --reload        (from the repository root)
+Then open http://127.0.0.1:8000/
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import numpy as np  # noqa: E402
+from fastapi import Body, FastAPI, HTTPException, Request  # noqa: E402
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from steeldesign import beam, column, materials, shapes, tension  # noqa: E402
+from steeldesign.combos import LOAD_TYPES  # noqa: E402
+from steeldesign.common import DesignError  # noqa: E402
+from steeldesign.connections import (base_plate, bearing_plate, bolts, shear_tab,  # noqa: E402
+                                     welds)
+from steeldesign.version import __version__  # noqa: E402
+
+WEB = ROOT / "web"
+
+app = FastAPI(title="Steel Designer API", version=__version__,
+              description="AISC 360-22 / ASCE 7-22 steel member and connection design.")
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+def clean(o):
+    """Make results JSON-safe (numpy types, NaN/inf)."""
+    if isinstance(o, dict):
+        return {str(k): clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [clean(v) for v in o]
+    if isinstance(o, np.ndarray):
+        return clean(o.tolist())
+    if isinstance(o, (np.floating, float)):
+        v = float(o)
+        return v if math.isfinite(v) else None
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return o
+
+
+@app.exception_handler(DesignError)
+async def design_error(_: Request, exc: DesignError):
+    return JSONResponse(status_code=400, content={"error": str(exc)})
+
+
+def run(fn, *a, **k):
+    try:
+        return clean(fn(*a, **k))
+    except DesignError:
+        raise
+    except (KeyError, TypeError, ValueError, ZeroDivisionError) as e:  # bad input shape
+        raise HTTPException(status_code=400, detail=f"Invalid input: {e}")
+
+
+# ----------------------------------------------------------------------------- meta
+@app.get("/api/health")
+def health():
+    return {"ok": True, "version": __version__}
+
+
+@app.get("/api/meta")
+def meta():
+    return {
+        "version": __version__,
+        "load_types": LOAD_TYPES,
+        "grades": materials.GRADES,
+        "default_grade": materials.DEFAULT_GRADE,
+        "plate_grades": materials.PLATE_GRADES,
+        "rod_grades": materials.ROD_GRADES,
+        "bolt_grades": {k: v["label"] for k, v in bolts.BOLT_GRADES.items()},
+        "bolt_diameters": bolts.DIAMETERS,
+        "families": shapes.FAMILY_LABELS,
+        "beam_families": list(beam.BEAM_FAMILIES),
+        "column_families": list(column.COLUMN_FAMILIES),
+        "shear_lag": tension.SHEAR_LAG,
+        "codes": {"steel": "AISC 360-22", "loads": "ASCE 7-22", "manual": "AISC Steel Construction Manual, 16th Ed."},
+    }
+
+
+_LIST_KEYS = ("W", "A", "d", "bf", "tw", "tf", "Ht", "B", "tdes", "OD", "b", "t", "Ix", "Iy", "Zx", "Sx",
+              "rx", "ry", "Zy", "Sy", "J")
+
+
+@app.get("/api/shapes")
+def list_shapes(family: str | None = None):
+    fams = [f.strip() for f in family.split(",")] if family else None
+    return [{"shape": s["shape"], "family": s["family"], **{k: s[k] for k in _LIST_KEYS if s.get(k) is not None}}
+            for s in shapes.all_shapes(fams)]
+
+
+@app.get("/api/shapes/{name:path}")
+def get_shape(name: str):
+    return clean(shapes.get(name))
+
+
+# ----------------------------------------------------------------------------- members
+@app.post("/api/beam/analyze")
+def beam_analyze(model: dict = Body(...)):
+    return run(beam.analyze, model)
+
+
+@app.post("/api/beam/design")
+def beam_design(payload: dict = Body(...)):
+    model = payload.get("model") or payload
+    fams = tuple(payload.get("families") or ["W"])
+    return run(beam.design, model, families=fams, min_depth=payload.get("min_depth"),
+               max_depth=payload.get("max_depth"), count=int(payload.get("count") or 8))
+
+
+@app.post("/api/column/analyze")
+def column_analyze(model: dict = Body(...)):
+    return run(column.analyze, model)
+
+
+@app.post("/api/column/design")
+def column_design(payload: dict = Body(...)):
+    model = payload.get("model") or payload
+    fams = tuple(payload.get("families") or ["W"])
+    return run(column.design, model, families=fams, min_depth=payload.get("min_depth"),
+               max_depth=payload.get("max_depth"), count=int(payload.get("count") or 8),
+               square_only=bool(payload.get("square_only")))
+
+
+@app.post("/api/tension/analyze")
+def tension_analyze(model: dict = Body(...)):
+    return run(tension.analyze, model)
+
+
+# ----------------------------------------------------------------------------- connections
+@app.post("/api/connections/shear-tab")
+def conn_shear_tab(model: dict = Body(...)):
+    return run(shear_tab.analyze, model)
+
+
+@app.post("/api/connections/bolt-group")
+def conn_bolt_group(model: dict = Body(...)):
+    return run(bolts.bolt_group, model)
+
+
+@app.post("/api/connections/weld-group")
+def conn_weld_group(model: dict = Body(...)):
+    return run(welds.weld_group, model)
+
+
+@app.post("/api/connections/base-plate")
+def conn_base_plate(model: dict = Body(...)):
+    return run(base_plate.analyze, model)
+
+
+@app.post("/api/connections/base-plate/size")
+def conn_base_plate_size(model: dict = Body(...)):
+    return run(base_plate.size, model)
+
+
+@app.post("/api/connections/bearing-plate")
+def conn_bearing_plate(model: dict = Body(...)):
+    return run(bearing_plate.analyze, model)
+
+
+# ----------------------------------------------------------------------------- static site
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(WEB / "index.html")
+
+
+@app.get("/app", include_in_schema=False)
+def app_page():
+    return FileResponse(WEB / "app.html")
+
+
+app.mount("/", StaticFiles(directory=WEB), name="web")

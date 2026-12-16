@@ -1,0 +1,130 @@
+// Core helpers: DOM builder, API, formatting, persistence.
+
+export function h(tag, attrs = {}, ...kids) {
+  const ns = ["svg", "path", "line", "rect", "circle", "g", "text", "polygon", "polyline", "defs", "marker", "pattern", "tspan", "clipPath", "linearGradient", "stop", "ellipse"].includes(tag);
+  const e = ns ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.setAttribute("class", v);
+    else if (k === "style" && typeof v === "object") Object.assign(e.style, v);
+    else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === "html") e.innerHTML = v;
+    else if (k === "value" && !ns) e.value = v;
+    else if (k === "checked" && !ns) e.checked = !!v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) {
+    if (k === null || k === undefined || k === false) continue;
+    e.appendChild(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return e;
+}
+
+export const $ = (s, r = document) => r.querySelector(s);
+
+export async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  let data;
+  try { data = await r.json(); } catch { data = {}; }
+  if (!r.ok) {
+    let msg = data.error || data.detail || `Request failed (${r.status})`;
+    if (Array.isArray(msg)) msg = msg.map(m => m.msg || JSON.stringify(m)).join("; ");
+    throw new Error(msg);
+  }
+  return data;
+}
+
+const cache = {};
+export async function cached(path) {
+  if (!cache[path]) cache[path] = api(path).catch(e => { delete cache[path]; throw e; });
+  return cache[path];
+}
+
+export function fmt(v, d = 2) {
+  if (v === null || v === undefined || v === "" || Number.isNaN(v)) return "–";
+  if (typeof v !== "number") return String(v);
+  if (!Number.isFinite(v)) return "∞";
+  const a = Math.abs(v);
+  if (a !== 0 && a < 0.001) return v.toExponential(2);
+  return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+export const f0 = v => fmt(v, 0), f1 = v => fmt(v, 1), f2 = v => fmt(v, 2), f3 = v => fmt(v, 3);
+
+export function frac(x, den = 16) {
+  if (x === null || x === undefined || x === "") return "–";
+  const whole = Math.floor(x + 1e-9);
+  let n = Math.round((x - whole) * den), d = den;
+  while (n && n % 2 === 0 && d > 1) { n /= 2; d /= 2; }
+  if (n === 0) return `${whole}`;
+  return whole ? `${whole}-${n}/${d}` : `${n}/${d}`;
+}
+
+export function dcrClass(d) {
+  if (d === null || d === undefined) return "neutral";
+  return d > 1.0 + 1e-9 ? "bad" : d > 0.9 ? "warn" : "ok";
+}
+
+export function debounce(fn, ms = 300) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+export const store = {
+  get(k, def) { try { const v = localStorage.getItem("sd:" + k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem("sd:" + k, JSON.stringify(v)); } catch { /* full */ } },
+};
+
+export function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+export function toast(msg) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = h("div", { class: "toast" }); document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+export function download(name, text, type = "application/json") {
+  const a = h("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+export function pickFile(accept = ".json") {
+  return new Promise(res => {
+    const i = h("input", { type: "file", accept });
+    i.addEventListener("change", async () => { const f = i.files[0]; res(f ? await f.text() : null); });
+    i.click();
+  });
+}
+
+export const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}`; };
+
+// Icons (stroke, 24x24)
+const P = {
+  beam: "M3 8h18M3 16h18M7 8v8M17 8v8",
+  column: "M8 3h8M8 21h8M12 3v18M9 7h6M9 17h6",
+  tension: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
+  tab: "M4 4v16M4 8h8v8H4M9 10h0M9 14h0M14 6h6v12h-6",
+  bolts: "M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01",
+  weld: "M4 20L20 4M4 14l6 6M14 4l6 6",
+  base: "M4 18h16M6 14h12v4H6zM10 4h4v10h-4z",
+  bearing: "M3 8h18M3 12h18M8 12v4h8v-4M4 20h16",
+  shapes: "M4 5h16M4 19h16M12 5v14M7 5v0M17 5v0",
+  print: "M7 9V3h10v6M7 17H4v-6h16v6h-3M7 14h10v7H7z",
+  save: "M5 3h11l3 3v15H5zM8 3v5h8M8 21v-7h8v7",
+  open: "M3 7h6l2 2h10v10H3z",
+  plus: "M12 5v14M5 12h14",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+  moon: "M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z",
+  chev: "M6 9l6 6 6-6",
+  home: "M3 11l9-8 9 8M5 10v10h14V10",
+  book: "M4 4h10a4 4 0 014 4v12H8a4 4 0 01-4-4zM4 16a4 4 0 014-4h10",
+};
+export function icon(name, cls = "") {
+  return h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": name === "bolts" ? 3.2 : 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", class: cls },
+    h("path", { d: P[name] || "" }));
+}

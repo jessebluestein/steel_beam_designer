@@ -1,0 +1,54 @@
+// App shell: sidebar navigation and module routing.
+import { h, icon, store } from "./core.js";
+import beam from "./modules/beam.js";
+import column from "./modules/column.js";
+import tension from "./modules/tension.js";
+import shearTab from "./modules/sheartab.js";
+import boltGroup from "./modules/boltgroup.js";
+import weldGroup from "./modules/weldgroup.js";
+import basePlate from "./modules/baseplate.js";
+import bearingPlate from "./modules/bearingplate.js";
+import shapesBrowser from "./modules/shapes.js";
+
+const MODULES = [beam, column, tension, shearTab, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser];
+
+const theme = store.get("theme", "light");
+document.documentElement.dataset.theme = theme;
+
+function build() {
+  const side = h("nav", { class: "sidebar" });
+  const groups = {};
+  for (const m of MODULES) (groups[m.group] = groups[m.group] || []).push(m);
+  for (const [g, ms] of Object.entries(groups)) {
+    side.append(h("div", { class: "nav-group" }, h("div", { class: "nav-label" }, g),
+      ms.map(m => h("a", { class: "nav-item", href: "#" + m.id, "data-id": m.id }, icon(m.icon), h("span", {}, m.title)))));
+  }
+  const main = h("main", { class: "main" });
+  const top = h("header", { class: "topbar" },
+    h("a", { class: "logo", href: "/" }, h("img", { src: "/img/logo.svg", class: "logo-mark", alt: "" }), "Steel Designer", h("small", {}, "AISC 360-22")),
+    h("span", { class: "spacer" }),
+    h("span", { class: "code-chip" }, "LRFD · ASCE 7-22"),
+    h("button", { class: "tb-btn", title: "Toggle dark mode", onclick: () => {
+      const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = t; store.set("theme", t);
+    } }, icon("moon")),
+    h("a", { class: "tb-btn", href: "/docs", target: "_blank" }, icon("book"), "API"));
+  const shell = h("div", { class: "shell" }, top, side, main);
+  document.body.prepend(shell);
+
+  function route() {
+    const id = (location.hash || "#beam").slice(1);
+    const m = MODULES.find(x => x.id === id) || MODULES[0];
+    side.querySelectorAll(".nav-item").forEach(a => a.classList.toggle("active", a.dataset.id === m.id));
+    const actions = h("div", { class: "actions" });
+    const head = h("div", { class: "page-head" }, h("div", {}, h("h1", {}, m.title), h("div", { class: "sub" }, m.sub || "")), actions);
+    const body = h("div", { style: { flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" } });
+    main.replaceChildren(head, body);
+    document.title = `${m.title} · Steel Designer`;
+    try { m.mount(body, actions); } catch (e) { body.append(h("div", { class: "err", style: { margin: "20px" } }, String(e))); console.error(e); }
+  }
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+build();
