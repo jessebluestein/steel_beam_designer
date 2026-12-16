@@ -1,15 +1,19 @@
 # Steel Designer
 
-Design steel beams, columns, tension members and connections to **AISC 360-22 (LRFD)** with
+Design steel beams, columns, frames, tension members and connections to **AISC 360-22 (LRFD)** with
 **ASCE 7-22** load combinations, in a fast web app with live diagrams and printable calc sheets.
+Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL) checked to the **NDS (ASD)**.
 
 | Module | What it checks |
 |---|---|
 | **Beam** | Continuous beams, cantilevers and fixed ends by finite elements; span-by-span pattern live load; flexure (F2–F9) with Cb from the moment diagram and bracing on either flange; shear (G2–G5); live and total deflection; web local yielding and crippling (J10); reactions by load type. W, HP, M, S, C, MC, WT, rectangular and round HSS, pipe; strong or weak axis. |
+| **Wood alternatives** | Shown beside every steel beam: the lightest passing DF-L sawn lumber (dimension, 4x, Beams & Stringers), 24F-V4/V8 glulam and generic 2.0E LVL / 2.2E PSL for the same spans, supports, loads and bracing. NDS ASD with ASCE 7-22 2.4 combinations: bending with CD, CM, CF/CV, CL (beam stability, 3.3.3), shear, live and total deflection, creep (Kcr), bearing length; a full calc sheet for any option. |
 | **Composite beam** | AISC 360-22 Chapter I: effective width, stud strength Qn with Rg/Rp by deck geometry (I8.2a), plastic stress distribution with the PNA in the slab, flange or web, construction stage, 25 % minimum composite, stud and deck detailing limits, camber, lower-bound deflection; sizes the lightest W and stud count. |
 | **Floor vibration** | AISC Design Guide 11 (2nd Ed.) walking excitation: beam, girder and combined natural frequency, effective panel weight, peak acceleration against the occupancy limit. |
 | **Angle lintel** | Single angle over a masonry opening: F10 yielding, lateral-torsional buckling and leg local buckling about the geometric axis, shear, 45° arching or full-height masonry load, TMS 402 L/600 ≤ 0.3 in deflection, bearing and seat width; sizes the lightest angle. |
 | **Column** | Flexural, torsional and flexural-torsional buckling (E3, E4), single angles (E5), slender elements (E7); biaxial bending; H1 interaction; B1 amplification (Appendix 8); P–M diagram and column curve. |
+| **Moment frame** | 1–6 bays, 1–8 stories, fixed or pinned bases. Direct Analysis Method (C2): rigorous second-order analysis with P-Δ and P-δ, 0.8τb stiffness reduction, notional loads; leaning columns; H1 checks of every beam and column with Cb from the moment diagram; beam deflection; wind drift and ASCE 7 seismic drift with the stability coefficient θ; auto-sizing per story. |
+| **Braced frame** | Concentrically braced frames with X, chevron or single-diagonal bracing in any bays: pinned beams and braces, continuous columns; the same DAM analysis; brace compression (Lc = L/2 for connected X braces), tension yield and slenderness; beam-columns, drift and auto-sizing as above. |
 | **Tension member** | Yielding and rupture (D2) with net area and Table D3.1 shear lag. |
 | **Shear tab** | Conventional single-plate connection (Manual Part 10): eccentric bolt group, bolt bearing and tearout, plate shear yielding/rupture, block shear, plate flexure, weld, beam web. |
 | **Double angle** | All-bolted double-angle shear connection (Manual Part 10): bolts in double shear through the web and single shear to the support, bearing and tearout, angle shear yielding, rupture and block shear, coped-beam checks. |
@@ -93,6 +97,10 @@ five-beam example project (`examples/example-project.json`).
 
 ## Limitations
 
+Frames: AISC 341 seismic detailing (SMF/IMF/SCBF requirements, capacity design, expected-strength
+brace forces) is not checked, live load is not patterned in frames, and panel zone deformation is not modeled.
+Wood: DF-L species and generic SCL values only; verify proprietary products against their evaluation reports.
+
 Not checked: torsion, ponding, continuous composite beams, slender-web girders (F5),
 single-angle principal-axis flexure for unbraced unequal-leg angles, concrete anchorage (ACI 318 Chapter 17), and support-side checks of
 connections. The engineer of record is responsible for the design.
@@ -109,6 +117,9 @@ steeldesign/          engine (pure Python + numpy)
   composite.py        composite beams (Ch. I)
   vibration.py        floor vibration (Design Guide 11)
   lintel.py           single-angle lintels (F10)
+  frame2d.py          plane frame solver with end releases and P-Δ / P-δ
+  frames.py           moment and braced frames (Direct Analysis Method, drift)
+  wood.py             wood beams per the NDS (ASD)
   connections/        bolts, welds, shear tab, double angle, moment (BFP), base plate, bearing plate
   data/shapes.json    AISC Shapes Database v16.0
 server/app.py         FastAPI JSON API + static site

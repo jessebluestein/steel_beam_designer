@@ -23,7 +23,7 @@ function cover(p, rows) {
       pr.address ? h("div", { class: "cv-line" }, pr.address) : null,
       h("div", { class: "cv-line" }, [pr.number ? `Job ${pr.number}` : null, pr.client ? `for ${pr.client}` : null].filter(Boolean).join(" · ")),
       h("div", { class: "cv-line" }, `${pr.engineer ? "Prepared by " + pr.engineer + " · " : ""}${pr.date || today()}`)),
-    h("div", { class: "cv-basis" }, "Design basis: AISC 360-22 (LRFD), AISC Steel Construction Manual 16th Ed., ASCE 7-22 load combinations; design guides as noted on each sheet."),
+    h("div", { class: "cv-basis" }, "Design basis: AISC 360-22 (LRFD), AISC Steel Construction Manual 16th Ed., ASCE 7-22 load combinations; AWC NDS (ASD) for wood members; design guides as noted on each sheet."),
     h("h2", {}, "Index"),
     h("table", { class: "data cv-index" },
       h("thead", {}, h("tr", {}, ["#", "Calculation", "Result"].map(t => h("th", {}, t)))),

@@ -431,3 +431,66 @@ def test_wood_alternatives_lists_passing_members():
     assert all(o["max_ratio"] <= 1.0 for o in out["options"])
     kinds = {o["kind"] for o in out["options"]}
     assert {"glulam", "lvl"} <= kinds
+
+
+# ----------------------------------------------------------------------------- frames
+def test_frame2d_pdelta_matches_amplifier():
+    from steeldesign.frame2d import Frame
+    f = Frame()
+    a, b = f.node(0, 0), f.node(0, 144)
+    f.support(a, True, True, True)
+    f.member(a, b, 29000, 10, 100, nseg=8)
+    d1 = f.solve({b: (1, -100, 0)}, {}, second_order=False)["U"][b][0]
+    d2 = f.solve({b: (1, -100, 0)}, {}, second_order=True)["U"][b][0]
+    assert d1 == pytest.approx(144 ** 3 / (3 * 29000 * 100), rel=1e-9)
+    Pcr = math.pi ** 2 * 29000 * 100 / (4 * 144 ** 2)
+    assert d2 == pytest.approx(d1 / (1 - 100 / Pcr), rel=0.01)
+
+
+def _portal(kind="moment", H=10.0, layout="diagonal", base="pinned"):
+    return {"kind": kind, "bays": [20], "braced_bays": [0],
+            "settings": {"base": base, "layout": layout, "self_weight": False},
+            "stories": [{"height": 15, "column": "W12x53", "beam": "W18x35", "brace": "HSS6x6x3/8", "W": H}]}
+
+
+def test_moment_portal_pinned_base_statics():
+    from steeldesign import frames
+    r, (M, gf, combos, m, _) = frames.analyze(_portal(), _internal=True)
+    # 0.9D + 1.0W →: no gravity, so the column top moment is H/2 · h (DAM stiffness does not change statics)
+    ci = next(i for i, c in enumerate(combos) if c["factors"].get("W") == 1.0 and "D" in c["factors"] and c["factors"]["D"] == 0.9)
+    col = next(i for i, g in enumerate(M.groups) if g["label"] == "C1-1")
+    Mtop = abs(gf[ci][col]["Mj"]) / 12
+    assert Mtop == pytest.approx(10 / 2 * 15, rel=0.01)
+    assert abs(gf[ci][col]["Mi"]) < 1e-6
+    assert r["dam"]["B2_ratio"] == pytest.approx(1.0, abs=0.01)
+
+
+def test_braced_portal_diagonal_force():
+    from steeldesign import frames
+    r = frames.analyze(_portal("braced", 10.0))
+    br = next(x for x in r["members"] if x["type"] == "brace")
+    T = next(c for c in br["checks"] if "tension" in c["name"])["demand"]
+    C = next(c for c in br["checks"] if "compression" in c["name"])["demand"]
+    expect = 10 * math.hypot(20, 15) / 20
+    assert T == pytest.approx(expect, rel=0.01)
+    assert C == pytest.approx(expect, rel=0.01)
+
+
+def test_seismic_drift_uses_cd_over_ie():
+    from steeldesign import frames
+    mdl = _portal("braced", 0.0)
+    mdl["stories"][0]["E"] = 20.0
+    mdl["settings"].update({"Cd": 4.0, "Ie": 1.25})
+    r = frames.analyze(mdl)
+    s = r["drift"]["seismic"]["stories"][0]
+    assert s["drift"] == pytest.approx(4.0 * s["delta_xe"] / 1.25, rel=1e-9)
+    assert s["allow"] == pytest.approx(0.020 * 15 * 12, rel=1e-9)
+
+
+def test_frame_sizing_passes():
+    from steeldesign import frames
+    mf = {"kind": "moment", "bays": [25, 25], "stories": [
+        {"height": 14, "column": "W14x68", "beam": "W21x44", "W": 12, "w": {"D": 1.2, "L": 1.0}},
+        {"height": 13, "column": "W14x68", "beam": "W18x35", "W": 8, "w": {"D": 1.0, "S": 0.6}}]}
+    d = frames.design(mf)
+    assert d["ok"] and d["max_dcr"] <= 1.0

@@ -9,6 +9,7 @@ import tension from "./modules/tension.js";
 import shearTab from "./modules/sheartab.js";
 import doubleAngle from "./modules/doubleangle.js";
 import momentBfp from "./modules/momentbfp.js";
+import { momentFrame, bracedFrame } from "./modules/frames.js";
 import boltGroup from "./modules/boltgroup.js";
 import weldGroup from "./modules/weldgroup.js";
 import basePlate from "./modules/baseplate.js";
@@ -16,7 +17,7 @@ import bearingPlate from "./modules/bearingplate.js";
 import shapesBrowser from "./modules/shapes.js";
 import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [beam, composite, vibration, lintel, column, tension, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser, calcPackage];
+const MODULES = [beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser, calcPackage];
 setRegistry(MODULES);
 
 const theme = store.get("theme", "light");

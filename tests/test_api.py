@@ -65,3 +65,15 @@ def test_wood_endpoints():
     assert opts
     c = client.post("/api/wood/check", json={"model": m, "member": {"name": opts[0]["name"]}})
     assert c.status_code == 200 and c.json()["ok"]
+
+
+def test_frame_endpoints():
+    m = {"kind": "braced", "bays": [20, 20], "braced_bays": [0], "settings": {"layout": "X"},
+         "stories": [{"height": 14, "column": "W10x33", "beam": "W16x26", "brace": "HSS5x5x5/16", "W": 10, "E": 15,
+                      "w": {"D": 0.8, "L": 0.6}}]}
+    r = client.post("/api/frame/analyze", json=m)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["members"] and j["drift"]["seismic"] and len(j["diagrams"]) == j["n_combos"]
+    bad = client.post("/api/frame/analyze", json={**m, "bays": []})
+    assert bad.status_code == 400
