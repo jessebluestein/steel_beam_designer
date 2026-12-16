@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -225,6 +225,31 @@ def foundation_slab(model: dict = Body(...)):
 @app.post("/api/foundation/elastic-beam")
 def foundation_boef(model: dict = Body(...)):
     return run(foundtools.boef, model)
+
+
+@app.post("/api/torsion")
+def torsion_analyze(model: dict = Body(...)):
+    return run(torsion.analyze, model)
+
+
+@app.post("/api/retainingwall")
+def retainingwall_analyze(model: dict = Body(...)):
+    return run(retainingwall.analyze, model)
+
+
+@app.post("/api/retainingwall/design")
+def retainingwall_design(payload: dict = Body(...)):
+    return run(retainingwall.design, payload.get("model") or payload, count=int(payload.get("count") or 4))
+
+
+@app.post("/api/walls/concrete-slender")
+def walls_concrete_slender(model: dict = Body(...)):
+    return run(slenderwall.analyze, model)
+
+
+@app.post("/api/walls/masonry")
+def walls_masonry(model: dict = Body(...)):
+    return run(masonrywall.analyze, model)
 
 
 @app.post("/api/general-beam")

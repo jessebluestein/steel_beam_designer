@@ -196,7 +196,13 @@ export default simpleModule({
     fs_ot: 1.5, fs_sl: 1.5, fs_seis: 1.1, bearing_increase: 1.33, middle_third: false }),
   inputs(s, ctx) {
     const REDRAW = new Set(["mode", "stem_material", "pressure", "seismic", "adj_type", "ext_height", "use_toe_soil", "key_depth"]);
-    const on = key => ctx.changed(REDRAW.has(key));
+    const on = key => {
+      if (key === "stem_material" && s.stem_material === "cmu") {          // CMU bars sit on the 8 in cell module
+        if (s.stem_spacing % 8) s.stem_spacing = 16;
+        s.stem_sections.forEach(q => { if (q.spacing % 8) q.spacing = Math.max(8, Math.round(q.spacing / 8) * 8); });
+      }
+      ctx.changed(REDRAW.has(key));
+    };
     const cmu = st => st.stem_material === "cmu", conc = st => st.stem_material !== "cmu", restr = st => st.mode === "restrained";
     const size = async () => {
       try {

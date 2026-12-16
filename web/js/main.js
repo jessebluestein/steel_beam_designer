@@ -22,12 +22,16 @@ import poleFooting from "./modules/polefooting.js";
 import woodColumn from "./modules/woodcolumn.js";
 import woodShearWall from "./modules/woodshearwall.js";
 import { pileGroup, slabOnGrade, elasticBeam } from "./modules/foundtools.js";
+import { steelTorsion } from "./modules/torsion.js";
+import retainingWall from "./modules/retainingwall.js";
+import { slenderWall } from "./modules/slenderwall.js";
+import { masonryWall } from "./modules/masonrywall.js";
 import { generalBeam } from "./modules/genbeam.js";
 import { sectionProps } from "./modules/sectionprops.js";
 import { concreteBeam } from "./modules/concretebeam.js";
 import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [seismic, wind, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, concreteBeam, woodColumn, woodShearWall, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, pileGroup, slabOnGrade, elasticBeam, generalBeam, sectionProps, shapesBrowser, calcPackage];
+const MODULES = [seismic, wind, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, steelTorsion, column, tension, momentFrame, bracedFrame, concreteBeam, slenderWall, masonryWall, woodColumn, woodShearWall, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, spreadFooting, wallFooting, poleFooting, pileGroup, slabOnGrade, elasticBeam, retainingWall, generalBeam, sectionProps, shapesBrowser, calcPackage];
 setRegistry(MODULES);
 
 const theme = store.get("theme", "light");

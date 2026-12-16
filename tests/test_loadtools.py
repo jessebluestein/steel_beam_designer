@@ -161,3 +161,23 @@ def test_pile_group_slab_and_elastic_beam():
     for url, body in (("/api/foundation/pile-group", {}), ("/api/foundation/slab-point-load", dict(P=5)), ("/api/foundation/elastic-beam", dict(length=20, w=0.5)),
                       ("/api/woodcolumn", {"P": {"D": 3000}}), ("/api/woodshearwall", {"V_wind": 3000})):
         assert client.post(url, json=body).status_code == 200, url
+
+
+def test_torsion_closed_forms():
+    import math
+    from steeldesign import torsion as t, shapes
+    from steeldesign.common import E, G
+    s = shapes.get("W10x49")
+    GJ, a, L, T = G * s["J"], math.sqrt(E * s["Cw"] / (G * s["J"])), 180.0, 90.0
+    z, th, th1, th2, th3 = t.solve_theta(L, E * s["Cw"], GJ, ("pinned", "pinned"), [(L / 2, T)], [])
+    assert th[200] == pytest.approx(T / (2 * GJ) * (L / 2 - a * math.tanh(L / (2 * a))), rel=1e-5)       # DG9 case 3
+    assert th2[200] == pytest.approx(-T / (2 * GJ * a) * math.tanh(L / (2 * a)), rel=1e-4)
+    assert abs(th3[200]) == pytest.approx(T / (2 * GJ * a * a), rel=0.01)
+    z, th, th1, th2, th3 = t.solve_theta(L, E * s["Cw"], GJ, ("fixed", "free"), [(L, T)], [])
+    assert th[-1] == pytest.approx(T / GJ * (L - a * math.tanh(L / a)), rel=1e-5)                          # cantilever
+    r = t.analyze(dict(shape="W10x49", length=15, point_loads=[dict(x=7.5, P=15, e=6)]))
+    sw = E * s["Wno"] * T / (2 * GJ * a) * math.tanh(L / (2 * a))
+    assert r["sigma"]["warping"] == pytest.approx(sw, rel=1e-3) and r["sigma"]["bending"] == pytest.approx(15 * 180 / 4 / s["Sx"], rel=1e-3)
+    assert client.post("/api/torsion", json=dict(shape="W12x58", length=16, point_loads=[dict(x=8, P=8, e=4)])).status_code == 200
+    assert client.post("/api/torsion", json=dict(shape="HSS6x4x1/4", length=16, point_loads=[dict(x=8, P=8, e=4)])).status_code == 400
+    assert client.post("/api/retainingwall", json={}).status_code == 200

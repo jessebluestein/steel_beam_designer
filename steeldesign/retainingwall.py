@@ -1267,6 +1267,8 @@ def design(model: dict, count=4):
     (toe, heel, thickness and, if sliding needs it, a key) for overturning, sliding and
     bearing and choose the toe and heel bars. Returns passing options, least concrete first."""
     m0 = dict(model or {})
+    if str(m0.get("stem_material") or "").lower() in ("cmu", "masonry"):
+        m0["stem_spacing"] = 16                               # replaced below; must sit on the 8 in module
     p0 = normalize(m0)
     H = p0["H"]
     cmu = p0["material"] == "cmu"
@@ -1292,7 +1294,9 @@ def design(model: dict, count=4):
         else:
             ok = _pick(ms, "stem_bar", "stem_spacing", opts, not_hook)
         if ok:
-            stem = {k: ms[k] for k in ("stem_bar", "stem_spacing", "front_bar", "front_spacing", "t_bot", "cmu_t", "cmu_d") if k in ms}
+            keys = ["stem_bar", "stem_spacing"] + (["cmu_t", "cmu_d"] if cmu else ["t_bot"]) \
+                + (["front_bar", "front_spacing"] if restrained and not cmu else [])
+            stem = {k: ms.get(k) for k in keys}
             break
     if stem is None:
         return []
