@@ -151,7 +151,7 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -.01em; }
 .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .c-bad { color: var(--bad); }
 .bg-ok { background: var(--ok); } .bg-warn { background: var(--warn); } .bg-bad { background: var(--bad); }
 
-.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 @media (max-width: 1400px) { .cols3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 1200px) { .cols2, .cols3 { grid-template-columns: 1fr; } }

@@ -86,7 +86,7 @@ export const diaphragm = simpleModule({
     return [
       banner(true, `${s.name}: largest shear ${f1(gov.V)} kip in ${gov.name}`, `Centre of rigidity (${f1(r.cr[0])}, ${f1(r.cr[1])}) ft · inherent eccentricity ex ${f2(r.e_inherent[0])}, ey ${f2(r.e_inherent[1])} ft`, 0, "ex (ft)", { badge: "Rigid", value: f1(Math.abs(r.e_inherent[0])) }),
       card("Plan", planSketch(r), { hint: "design shear on each element · CR = centre of rigidity" }),
-      h("div", { class: "cols2", style: { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" } }, card("Summary", kv([["Centre of rigidity", `(${f2(r.cr[0])}, ${f2(r.cr[1])}) ft`], ["Load point", `(${f2(r.load_point[0])}, ${f2(r.load_point[1])}) ft`],
+      h("div", { class: "cols2" }, card("Summary", kv([["Centre of rigidity", `(${f2(r.cr[0])}, ${f2(r.cr[1])}) ft`], ["Load point", `(${f2(r.load_point[0])}, ${f2(r.load_point[1])}) ft`],
           ["Inherent eccentricity ex / ey", `${f2(r.e_inherent[0])} / ${f2(r.e_inherent[1])} ft`], ["Accidental eccentricity ex / ey", `${f2(r.e_accidental[0])} / ${f2(r.e_accidental[1])} ft`],
           ["ΣKxx / ΣKyy", `${fmt(r.Kxx, 1)} / ${fmt(r.Kyy, 1)}`], ["Polar stiffness Jp", fmt(r.Jp, 0)]])),
         card("Torsional irregularity", diaIrr(r))),
