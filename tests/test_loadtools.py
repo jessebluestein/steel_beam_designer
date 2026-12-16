@@ -88,3 +88,27 @@ def test_endpoints():
         assert res.status_code == 200, res.text
     assert client.get("/api/loads/live-reduction/meta").json()["elements"]
     assert client.post("/api/loads/diaphragm", json={}).status_code == 400
+
+
+def test_section_properties():
+    from steeldesign import sectionprops as sp, shapes
+    r = sp.analyze(dict(components=[dict(type="plate", b=6, h=12)]))
+    assert (r["Ix"], r["Iy"]) == pytest.approx((864, 216)) and r["Zx"] == pytest.approx(216) and r["Zy"] == pytest.approx(108)
+    w = shapes.get("W12x26")
+    r = sp.analyze(dict(components=[dict(type="shape", shape="W12x26")]))
+    assert r["Ix"] == pytest.approx(w["Ix"]) and r["Zx"] == pytest.approx(w["Zx"], rel=0.01) and r["Sx_top"] == pytest.approx(w["Sx"], rel=0.01)
+    a = shapes.get("L4x3x3/8")
+    r = sp.analyze(dict(components=[dict(type="shape", shape="L4x3x3/8")]))
+    assert r["I2"] == pytest.approx(a["Iz"], rel=0.01) and abs(r["theta_p"]) == pytest.approx(28.85, abs=0.5)
+    # W12x26 with an 8 x 1/2 cover plate on the top flange
+    r = sp.analyze(dict(components=[dict(type="shape", shape="W12x26"), dict(type="plate", b=8, h=0.5, y=6.35)]))
+    A = 7.65 + 4
+    yb = 4 * 6.35 / A
+    assert r["ybar"] == pytest.approx(yb)
+    assert r["Ix"] == pytest.approx(204 + 7.65 * yb**2 + 8 * 0.5**3 / 12 + 4 * (6.35 - yb) ** 2)
+    r = sp.analyze(dict(components=[dict(type="round", D=4, t=0.25)]))
+    assert r["Zx"] == pytest.approx((4**3 - 3.5**3) / 6, rel=0.005)
+    r = sp.analyze(dict(components=[dict(type="plate", b=6, h=12, angle=90)]))
+    assert (r["Ix"], r["Iy"]) == pytest.approx((216, 864))
+    assert client.post("/api/section-properties", json=dict(components=[dict(type="plate", b=2, h=4)])).status_code == 200
+    assert client.post("/api/section-properties", json={}).status_code == 400

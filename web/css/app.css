@@ -342,3 +342,4 @@ table.data tr.click:hover td { background: var(--panel-2); }
 
 .wide-rows table.rows { min-width: 760px; }
 .wide-rows table.rows td:first-child { min-width: 150px; }
+.wide-rows table.rows td:nth-child(2) input { min-width: 96px; }

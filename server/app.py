@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -149,6 +149,41 @@ def loads_seismic_meta():
 @app.post("/api/loads/wind")
 def loads_wind(model: dict = Body(...)):
     return run(wind.analyze, model)
+
+
+@app.post("/api/footing/spread")
+def footing_spread(model: dict = Body(...)):
+    return run(footing.analyze, model)
+
+
+@app.post("/api/footing/spread/design")
+def footing_spread_design(payload: dict = Body(...)):
+    return run(footing.design, payload.get("model") or payload, count=int(payload.get("count") or 3))
+
+
+@app.post("/api/footing/wall")
+def footing_wall(model: dict = Body(...)):
+    return run(footing.analyze_wall, model)
+
+
+@app.post("/api/footing/wall/design")
+def footing_wall_design(payload: dict = Body(...)):
+    return run(footing.design_wall, payload.get("model") or payload)
+
+
+@app.post("/api/polefooting")
+def polefooting_analyze(model: dict = Body(...)):
+    return run(polefooting.analyze, model)
+
+
+@app.post("/api/polefooting/design")
+def polefooting_design(payload: dict = Body(...)):
+    return run(polefooting.design, payload.get("model") or payload)
+
+
+@app.post("/api/section-properties")
+def section_properties(model: dict = Body(...)):
+    return run(sectionprops.analyze, model)
 
 
 @app.post("/api/concrete/beam")
