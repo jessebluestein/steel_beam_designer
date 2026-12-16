@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from steeldesign import beam, column, composite, materials, shapes, tension  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
-from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, shear_tab,  # noqa: E402
+from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
                                      welds)
 from steeldesign.version import __version__  # noqa: E402
 
@@ -179,6 +179,11 @@ def conn_base_plate_size(model: dict = Body(...)):
 @app.post("/api/connections/double-angle")
 def conn_double_angle(model: dict = Body(...)):
     return run(double_angle.analyze, model)
+
+
+@app.post("/api/connections/moment-bfp")
+def conn_moment_bfp(model: dict = Body(...)):
+    return run(moment_bfp.analyze, model)
 
 
 @app.post("/api/connections/bearing-plate")

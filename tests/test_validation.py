@@ -279,3 +279,18 @@ def test_double_angle_angle_limit_states():
     # bolt double shear 4 x 2 x 17.9
     assert cap["Bolts at beam web: shear"] == pytest.approx(143.1, abs=0.2)
     assert r["ok"]
+
+
+def test_moment_bfp_hand_values():
+    from steeldesign.connections import moment_bfp
+    r = moment_bfp.analyze({"beam": "W18x50", "column": "W14x90", "Mu": 200, "plate_t": 0.75, "plate_b": 8,
+                            "db": 0.875, "rows": 4, "s": 3, "g": 4})
+    cap = {c["name"]: c["capacity"] for c in r["checks"]}
+    assert r["Puf"] == pytest.approx(2400 / (17.99 + 0.75), rel=2e-3)
+    assert cap["Column flange local bending (tension flange)"] == pytest.approx(0.9 * 6.25 * 50 * 0.71 ** 2, rel=1e-3)
+    assert cap["Column panel zone shear"] == pytest.approx(0.9 * 0.6 * 50 * 14.0 * 0.44, rel=1e-3)
+    # F13.1: Fu Afn < Fy Afg, so Mn = Fu Afn / Afg Sx
+    Afg = 7.5 * 0.57
+    Afn = Afg - 2 * (15 / 16 + 1 / 16) * 0.57
+    assert cap["Beam flexure with flange holes"] == pytest.approx(0.9 * 65 * Afn / Afg * 88.9 / 12, rel=2e-3)
+    assert cap["Bolts: shear and bearing/tearout"] == pytest.approx(8 * 0.75 * 54 * math.pi * 0.875 ** 2 / 4, rel=1e-4)
