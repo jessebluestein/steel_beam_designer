@@ -191,6 +191,16 @@ def conn_base_plate_size(model: dict = Body(...)):
     return run(base_plate.size, model)
 
 
+@app.post("/api/connections/shear-tab/design")
+def conn_shear_tab_design(payload: dict = Body(...)):
+    return run(shear_tab.design, payload.get("model") or payload)
+
+
+@app.post("/api/connections/double-angle/design")
+def conn_double_angle_design(payload: dict = Body(...)):
+    return run(double_angle.design, payload.get("model") or payload)
+
+
 @app.post("/api/connections/double-angle")
 def conn_double_angle(model: dict = Body(...)):
     return run(double_angle.analyze, model)

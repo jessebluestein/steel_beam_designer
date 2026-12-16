@@ -174,3 +174,26 @@ def analyze(model: dict) -> dict:
         "beam": {"name": beam.name, "grade": beam.grade},
         "capacity": min(c["capacity"] for c in checks if c.get("dcr") is not None),
     }
+
+
+def design(model: dict, count=5):
+    """Fewest bolt rows, then the lightest angle with the same leg sizes, that work."""
+    base = shapes.get(model.get("angle") or "L4x3-1/2x5/16")
+    legs = (max(base["d"], base["b"]), min(base["d"], base["b"]))
+    same = sorted((s for s in shapes.all_shapes(("L",))
+                   if (max(s["d"], s["b"]), min(s["d"], s["b"])) == legs and s["t"] <= 0.625 + 1e-9),
+                  key=lambda s: s["t"])
+    out = []
+    for n in range(2, 13):
+        for a in same:
+            try:
+                r = analyze(dict(model, n=n, angle=a["shape"]))
+            except DesignError:
+                continue
+            if r["ok"]:
+                out.append({"n": n, "angle": a["shape"], "L": r["geometry"]["L"],
+                            "max_dcr": round(r["max_dcr"], 3), "governing": r["governing"]})
+                break
+        if len(out) >= count:
+            break
+    return out

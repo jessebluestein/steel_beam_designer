@@ -1,5 +1,5 @@
 // Single-plate shear connection module with a scaled elevation drawing.
-import { h, f1, f2, frac } from "../core.js";
+import { h, api, f1, f2, frac, icon, toast } from "../core.js";
 import { fields, card } from "../form.js";
 import { banner, dcrBars, checksTable, stepsView, notesList } from "../charts.js";
 import { simpleModule } from "../simple.js";
@@ -60,13 +60,21 @@ export default simpleModule({
     Lev: 1.25, Leh: 1.5, a: 3.0, Leh_beam: 1.75, w: 0.3125, FEXX: 70, cope_top: 0, cope_depth: 0, support: "column flange" }),
   inputs(s, ctx) {
     const onCh = () => ctx.changed(false);
+    const size = async () => {
+      try {
+        const list = await api("/api/connections/shear-tab/design", { model: s });
+        ctx.setExtra(card("Lightest shear tabs that work", list.length ? h("div", { class: "opt-list" }, list.map(o => h("div", { class: "opt", onclick: () => { Object.assign(s, { n: o.n, tp: o.tp, w: o.w }); ctx.setExtra(null); ctx.changed(true); } },
+          h("b", {}, `${o.n} bolts, PL ${o.tp_frac}"`), h("span", { class: "m" }, `${o.w_frac}" fillets · L = ${f2(o.L)}" · DCR ${f2(o.max_dcr)} · ${o.governing}`), h("span", { class: "btn sm" }, "Use")))) : h("div", { class: "help" }, "No conventional shear tab works for this beam and reaction. Try larger or Group B bolts, or an extended configuration."),
+          { right: [h("button", { class: "btn sm ghost", onclick: () => ctx.setExtra(null) }, "Close")] }));
+      } catch (e) { toast(e.message); }
+    };
     return [
       card("Beam & reaction", fields(s, [
         { key: "name", label: "Mark", type: "text" }, { key: "beam", label: "Beam", type: "shape", families: ["W", "M", "S", "C", "MC"] },
         { key: "Ru", label: "Factored reaction Ru", type: "num", unit: "kip" },
         { key: "support", label: "Support", type: "select", options: ["column flange", "column web", "girder web"] },
         { key: "cope_top", label: "Top cope length", type: "num", unit: "in" }, { key: "cope_depth", label: "Top cope depth", type: "num", unit: "in" },
-      ], onCh)),
+      ], onCh), { right: [h("button", { class: "btn sm primary", onclick: size }, icon("bolt"), "Size it")] }),
       card("Bolts", fields(s, [
         { key: "n", label: "Rows", type: "num" }, { key: "s", label: "Spacing", type: "num", unit: "in" },
         { key: "db", label: "Diameter", type: "select", options: DIAS, numeric: true },

@@ -1,5 +1,5 @@
 // All-bolted double-angle shear connection (AISC Manual Part 10).
-import { h, f1, f2, frac } from "../core.js";
+import { h, api, f1, f2, frac, icon, toast } from "../core.js";
 import { fields, card } from "../form.js";
 import { banner, dcrBars, checksTable, stepsView, notesList } from "../charts.js";
 import { simpleModule } from "../simple.js";
@@ -64,12 +64,20 @@ export default simpleModule({
     support_t: 0.5, support_Fu: 65, cope_top: 0, cope_depth: 0 }),
   inputs(s, ctx) {
     const onCh = () => ctx.changed(false);
+    const size = async () => {
+      try {
+        const list = await api("/api/connections/double-angle/design", { model: s });
+        ctx.setExtra(card("Fewest bolts and lightest angles that work", list.length ? h("div", { class: "opt-list" }, list.map(o => h("div", { class: "opt", onclick: () => { Object.assign(s, { n: o.n, angle: o.angle }); ctx.setExtra(null); ctx.changed(true); } },
+          h("b", {}, `${o.n} rows, 2${o.angle}`), h("span", { class: "m" }, `L = ${f2(o.L)}" · DCR ${f2(o.max_dcr)} · ${o.governing}`), h("span", { class: "btn sm" }, "Use")))) : h("div", { class: "help" }, "Nothing works with these angle legs. Try larger bolts or a different angle size."),
+          { hint: "Same leg sizes, thickness up to 5/8 in", right: [h("button", { class: "btn sm ghost", onclick: () => ctx.setExtra(null) }, "Close")] }));
+      } catch (e) { toast(e.message); }
+    };
     return [
       card("Beam & reaction", fields(s, [
         { key: "name", label: "Mark", type: "text" }, { key: "beam", label: "Beam", type: "shape", families: ["W", "M", "S", "C", "MC"] },
         { key: "Ru", label: "Factored reaction Ru", type: "num", unit: "kip" }, { key: "setback", label: "Setback", type: "num", unit: "in" },
         { key: "cope_top", label: "Top cope length", type: "num", unit: "in" }, { key: "cope_depth", label: "Top cope depth", type: "num", unit: "in" },
-      ], onCh)),
+      ], onCh), { right: [h("button", { class: "btn sm primary", onclick: size }, icon("bolt"), "Size it")] }),
       card("Bolts", fields(s, [
         { key: "n", label: "Rows", type: "num" }, { key: "s", label: "Spacing", type: "num", unit: "in" },
         { key: "db", label: "Diameter", type: "select", options: DIAS, numeric: true },

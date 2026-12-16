@@ -47,3 +47,10 @@ def test_shapes_and_meta():
 @pytest.mark.parametrize("page", ["/", "/app", "/js/main.js", "/css/app.css"])
 def test_static(page):
     assert client.get(page).status_code == 200
+
+
+def test_connection_sizing_endpoints():
+    r = client.post("/api/connections/shear-tab/design", json={"model": {"beam": "W16x50", "Ru": 49.6}}).json()
+    assert r and r[0]["n"] >= 2
+    r = client.post("/api/connections/double-angle/design", json={"model": {"beam": "W18x50", "Ru": 100}}).json()
+    assert r and r[0]["max_dcr"] <= 1.0

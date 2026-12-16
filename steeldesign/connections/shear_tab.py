@@ -267,3 +267,23 @@ def analyze(model: dict) -> dict:
         "beam": {"name": beam.name, "grade": beam.grade, "Fy": beam.Fy, "Fu": beam.Fu},
         "plate": pl, "C": C, "e": e,
     }
+
+
+def design(model: dict, count=5):
+    """Fewest bolts, then thinnest plate, that work for the given beam and reaction.
+    The fillet weld is set to (5/8)tp rounded up to 1/16 in (Manual Part 10)."""
+    out = []
+    for n in range(2, 13):
+        for tp in (0.25, 0.3125, 0.375, 0.4375, 0.5, 0.5625, 0.625):
+            w = max(math.ceil(0.625 * tp * 16 - 1e-9) / 16, 0.1875)
+            try:
+                r = analyze(dict(model, n=n, tp=tp, w=w))
+            except DesignError:
+                continue
+            if r["ok"]:
+                out.append({"n": n, "tp": tp, "w": w, "tp_frac": frac(tp), "w_frac": frac(w),
+                            "L": r["geometry"]["L"], "max_dcr": round(r["max_dcr"], 3), "governing": r["governing"]})
+                break
+        if len(out) >= count:
+            break
+    return out
