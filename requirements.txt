@@ -1,7 +1,7 @@
-matplotlib
-numpy
-pint
-jinja2
-pdflatex
-pytexit
-sortedcontainers
+# Spanwise (steeldesign engine + web app)
+numpy>=1.24
+fastapi>=0.110
+uvicorn[standard]>=0.27
+# tests
+pytest>=7
+httpx>=0.25

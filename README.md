@@ -1,136 +1,193 @@
-# AISC Steel Beam Designer Tool
+# Spanwise
 
-This steel beam analysis tool uses the finite element analysis (FEA) method to analyze and design wide flange beams (aka I beams or W shapes) in strong axis bending with any support conditions under any loading. The program can analyze any standard AISC shape. See [AISC Structural Steel Dimensioning Tool](https://www.aisc.org/publications/detailing-resources2/dimensioningtool/) for a list of all available W shapes. The program can handle a mix of both SI and imperial units for all input parameters. The output report is always generated in imperial units regardless of the input units.
+A structural design suite in the browser: steel to **AISC 360-22 (LRFD)**, concrete to **ACI 318-19**,
+wood to the **NDS (ASD)** and **SDPWS**, masonry to **TMS 402**, loads to **ASCE 7-22**, plus foundations,
+retaining walls and analysis tools. Live diagrams, step-by-step calculations and printable calc sheets.
+Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL), and the beam page can switch to a wood beam design.
 
-The program generates an analysis report using [LaTeX](https://www.latex-project.org/). See the `Example Output Reports` directory for examples of the reporting format and features. The output report shows a sketch of the beam loading, along with a table of input loads. The output report also includes a bending and shear check, along with all applicable calculations in human-readable format. Finally, the program reports the deflection check and reactions at each support. Strength checks are run with ASCE 7-16 LRFD load combinations and deflection calculations are run with ASCE 7-16 ASD load combinations. For a list of load combinations and other beam properties used in design, please refer to `steel_beam_analysis/db`.
+| Module | What it checks |
+|---|---|
+| **Beam** | Continuous beams, cantilevers and fixed ends by finite elements; span-by-span pattern live load; flexure (F2–F9) with Cb from the moment diagram and bracing on either flange; shear (G2–G5); live and total deflection; web local yielding and crippling (J10); reactions by load type. W, HP, M, S, C, MC, WT, rectangular and round HSS, pipe; strong or weak axis. |
+| **Wood alternatives** | Shown beside every steel beam: the lightest passing DF-L sawn lumber (dimension, 4x, Beams & Stringers), 24F-V4/V8 glulam and generic 2.0E LVL / 2.2E PSL for the same spans, supports, loads and bracing. NDS ASD with ASCE 7-22 2.4 combinations: bending with CD, CM, CF/CV, CL (beam stability, 3.3.3), shear, live and total deflection, creep (Kcr), bearing length; a full calc sheet for any option. |
+| **Composite beam** | AISC 360-22 Chapter I: effective width, stud strength Qn with Rg/Rp by deck geometry (I8.2a), plastic stress distribution with the PNA in the slab, flange or web, construction stage, 25 % minimum composite, stud and deck detailing limits, camber, lower-bound deflection; sizes the lightest W and stud count. |
+| **Floor vibration** | AISC Design Guide 11 (2nd Ed.) walking excitation: beam, girder and combined natural frequency, effective panel weight, peak acceleration against the occupancy limit. |
+| **Angle lintel** | Single angle over a masonry opening: F10 yielding, lateral-torsional buckling and leg local buckling about the geometric axis, shear, 45° arching or full-height masonry load, TMS 402 L/600 ≤ 0.3 in deflection, bearing and seat width; sizes the lightest angle. |
+| **Column** | Flexural, torsional and flexural-torsional buckling (E3, E4), single angles (E5), slender elements (E7); biaxial bending; H1 interaction; B1 amplification (Appendix 8); P–M diagram and column curve. |
+| **Moment frame** | 1–6 bays, 1–8 stories, fixed or pinned bases. Direct Analysis Method (C2): rigorous second-order analysis with P-Δ and P-δ, 0.8τb stiffness reduction, notional loads; leaning columns; H1 checks of every beam and column with Cb from the moment diagram; beam deflection; wind drift and ASCE 7 seismic drift with the stability coefficient θ; auto-sizing per story. |
+| **Braced frame** | Concentrically braced frames with X, chevron or single-diagonal bracing in any bays: pinned beams and braces, continuous columns; the same DAM analysis; brace compression (Lc = L/2 for connected X braces), tension yield and slenderness; beam-columns, drift and auto-sizing as above. |
+| **Tension member** | Yielding and rupture (D2) with net area and Table D3.1 shear lag. |
+| **Shear tab** | Conventional single-plate connection (Manual Part 10): eccentric bolt group, bolt bearing and tearout, plate shear yielding/rupture, block shear, plate flexure, weld, beam web. |
+| **Double angle** | All-bolted double-angle shear connection (Manual Part 10): bolts in double shear through the web and single shear to the support, bearing and tearout, angle shear yielding, rupture and block shear, coped-beam checks. |
+| **Moment connection** | Bolted flange-plate moment connection (Manual Part 12): beam flange rupture (F13.1), bolts, plate tension, compression and block shear, welds; column flange local bending, web yielding, crippling, compression buckling and panel zone shear (J10). |
+| **Bolt group** | Instantaneous center of rotation (Manual Part 7) and elastic methods, any load angle. |
+| **Weld group** | Instantaneous center of rotation with the directional strength increase (Manual Part 8) and elastic method. |
+| **Base plate** | Design Guide 1: axial, small and large eccentricity, uplift, anchor rod tension and shear, auto-sizing. |
+| **Bearing plate** | Beam bearing on concrete or masonry (Manual Part 14) with J10 web checks. |
+| **Calc package** | Press **Package** in any module to snapshot a calc; the package page re-runs them all and prints one set with a cover sheet, index and overall pass/fail. |
+| **Shapes** | All 2,299 shapes in AISC Shapes Database v16.0. |
 
-The following instructions list all of the requirements to run the program. This assumes that the user has a basic understanding of how to run a python script. [Click here](https://www.python.org/downloads/) to see the python website, where you can download the latest version of python.
+### Loads (ASCE 7-22)
 
-# Development
-From the root directory of this Github repo.
+| Module | What it does |
+|---|---|
+| **Load build-up** | Dead and live load assemblies from a library of common weights and Table 4.3-1 minimum live loads; sloped-roof conversion; line loads on members from tributary widths. |
+| **Seismic base shear** | Equivalent Lateral Force (12.8): Ta, Cs with its limits, vertical distribution, story shears, overturning, diaphragm forces Fpx, Seismic Design Category. |
+| **Wind loads** | Directional Procedure for the MWFRS (Ch. 26, 27): Kz, Ke, qz, wall and roof pressures with internal pressure, story forces, 27.1.5 minimum. |
+| **Wind C&C** | Components and cladding, Chapter 30 Part 1 (h ≤ 60 ft): wall and roof zones by effective wind area, zone width a. Steep-gable GCp tables are flagged for verification. |
+| **Snow loads** | Flat and sloped roof snow, minimum pm, unbalanced gable loads, leeward and windward drifts, parapet drifts, sliding snow, rain-on-snow. |
+| **Rigid diaphragm** | Story shear to walls and frames with inherent and accidental torsion; centre of rigidity; torsional irregularity ratio and Ax; 100% + 30% option. |
+| **Wall anchorage** | 12.11 out-of-plane wall force and anchorage force with ka for flexible diaphragms. |
+| **Component seismic force** | Chapter 13 Fp with Hf, Rμ, CAR, Rpo; vertical force; anchor tension and shear for a floor-mounted unit. |
+| **Live load reduction** | 4.7 floor and 4.8 roof live load reduction for a list of members. |
 
-# Create virtual environment
-With python installed, enter the following command into the terminal.
-```
-python3 -m venv venv
-```
+### Concrete, masonry and wood
 
-# Activate virtual environment
-```
-source venv/bin/activate
-```
+| Module | What it checks |
+|---|---|
+| **Concrete beam** | ACI 318-19 multi-span beams: flexure by strain compatibility (rectangular and tee), φ by strain, minimum steel, one-way shear with the size effect and stirrups, bar spacing and crack control, deflection with Ie and long-term multipliers; suggests bar layouts. |
+| **Concrete column** | P-M-M interaction by strain compatibility with a true biaxial solver, rectangular and circular sections, nonsway moment magnification, detailing limits. |
+| **Rebar development** | Tension and compression development, Class A/B laps, hooks and headed bars for #3 to #18. |
+| **Concrete slender wall** | Tilt-up or cast-in-place panels out of plane by the 11.8 alternative method: P-delta moment, φMn with axial load, cracking, service deflection. |
+| **Masonry wall** | TMS 402 strength design of reinforced CMU walls out of plane with second-order moments, axial stress limits and service deflection. |
+| **Masonry lintel** | TMS 402 reinforced CMU lintels: arching wall load, flexure, 1.3 Mcr, shear and stirrups, deflection. |
+| **Concrete shear wall** | ACI 318-19 in-plane walls: P-M interaction, shear with Chapter 18 amplification for special walls, boundary element triggers, shear friction. |
+| **Masonry shear wall** | TMS 402 in-plane strength design: flexure with axial load, shear, maximum reinforcement and prescriptive seismic detailing by wall type. |
+| **Wood beam** | The beam page's wood mode: sawn, glulam, LVL and PSL with CD, CM, CF/CV, CL, shear, deflection with creep and bearing. |
+| **Wood column** | NDS columns: CP, combined bending and axial (3.9), eccentricity, built-up columns, sizing. |
+| **Wood shear wall** | SDPWS-2021 segmented shear walls: unit shear, aspect ratio factors, chords and holdowns, deflection and drift, anchor bolts, sizing. |
+| **Flitch beam** | Steel plates bolted between wood plies: load sharing by stiffness, wood and plate checks, bolt pattern by NDS yield limits. |
+| **Wood ledger** | Ledgers bolted to concrete or masonry or lag screwed to studs for gravity and diaphragm shear. |
 
-# Install requirements in virtual environment
-```
-pip install --upgrade pip
+### Foundations and earth retention
+
+| Module | What it checks |
+|---|---|
+| **Spread footing** | Soil bearing with biaxial eccentricity and partial contact, overturning, sliding, uplift, one-way and punching shear with unbalanced moment, flexure, development; sizing. |
+| **Wall footing** | Strip footings under concrete or masonry walls with the same checks. |
+| **Pole footing** | IBC 1807.3 embedment of poles, constrained and unconstrained. |
+| **Pile group** | Pile reactions under a rigid cap for axial load and biaxial moment, any layout. |
+| **Slab on grade load** | Westergaard interior, edge and corner stresses for a post or wheel load; punching and bearing. |
+| **Beam on elastic foundation** | Winkler springs with lift-off: soil pressure, moment, shear and settlement. |
+| **Retaining wall** | Cantilevered or restrained walls with concrete or CMU stems: overturning, sliding, bearing, stem, toe, heel and key design, seismic increment; sizing. |
+
+### Analysis and other steel tools
+
+| Module | What it does |
+|---|---|
+| **Beam torsion** | AISC Design Guide 9: warping and pure torsion stresses in W shapes combined with bending, and the angle of twist, for any torque pattern and end restraint. |
+| **General beam analysis** | Moments, shears, reactions and deflections for any material with a typed E and I. |
+| **2D frame & truss** | Free-form plane frames and trusses with end releases, truss and frame templates, second-order analysis, AISC member checks (LRFD or ASD), reactions and deflected shape. |
+| **Section properties** | Built-up sections from rolled shapes, plates and rounds: centroid, I, S, Z, principal axes. |
+
+Every module reports demand, capacity, DCR, governing load combination and the AISC equation
+number, and prints a letter-size calc sheet from the browser.
+
+## Quick start
+
+```bash
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-python setup.py install
-```
-Additionally, in order to render the output analysis report using LaTeX, you will need a LaTeX distribution that cannot be installed as a python package. For macOS users, you can install [MacTeX](https://www.tug.org/mactex/). Alternatively, for Windows, you should download [TeX Live Full](https://www.tug.org/texlive/acquire-netinstall.html).
-
-# Analyze an example beam
-Running the following scripts will analyze a few example beams. Also see documentation below for how to create your own beam.
-```
-cd test
-python test1.py
-python test2.py
-python test3.py
-python test4.py
-python test5.py
+uvicorn server.app:app --reload
 ```
 
-# Creating a beam for analysis
-In addition to the examples provided as test cases, please see the following instructions for how to create your own beam for analysis.
+Open http://127.0.0.1:8000 for the website and http://127.0.0.1:8000/app for the app.
+The JSON API is documented at http://127.0.0.1:8000/docs.
 
-## Recognized load types
-The program recognizes the following load types: `D, E, F, H, L, Lr, R, S, W`. The naming convention for load types corresponds to ASCE 7-16 variable definitions. Please refer to ASCE 7-16 for any additional descriptions of load types.
+## Using the engine from Python
 
-## Recognized units
-The program recognizes all units in both SI and imperial systems and works with both systems interchangeably. See the following examples for how units are assigned to input parameters.
+```python
+from steeldesign import beam, column
+from steeldesign.connections import bolts
 
-## Create Node Objects
-Each beam must have nodes. Each node can be represent a pin support, fixed support, free end, or location of a load. See the next section for documentation on how to apply loads to nodes.
+r = beam.analyze({
+    "shape": "W16x31", "length": 24,
+    "supports": [{"x": 0, "type": "pin"}, {"x": 24, "type": "pin"}],
+    "dist_loads": [{"type": "D", "x1": 0, "x2": 24, "w1": 0.36},
+                   {"type": "L", "x1": 0, "x2": 24, "w1": 0.80}],
+    "bracing": {"top": {"mode": "continuous"}, "bottom": {"mode": "supports"}},
+})
+print(r["ok"], r["checks"])               # DCRs for flexure, shear, deflection, web
+print(beam.design(r["model"], count=5))   # lightest passing W shapes
 
-### Example of a free node located at 3 ft, with a couple of point loads
-```
-node0 = Node(3*units.ft, pointLoads = [p0, p1], desc = 'my description')
-```
-Note, this node is only added for the application of loads. It is not considered as a support. Loads are supplied to the node as a list. A description of the load is optional, but can be helpful for documentation in the output report.
+c = column.analyze({"shape": "W10x33", "height": 12,
+                    "loads": [{"type": "D", "P": 45}, {"type": "L", "P": 60, "Mx_top": 12}]})
+print(c["gov"])
 
-### Example of a pinned node at 0 ft with no applied loading
-```
-node1 = Node (0*units.ft, condition = 'pin')
-```
-
-## Create a Point Load Object
-Point load objects can be applied to beams. A couple of example point loads are as follows:
-
-### Applied shear to beam
-```
-p = PointLoad(shear = 1.6 * units.kip, type = 'D')
+C, ic = bolts.bolt_group_C(bolts.grid(4, 1, s=3), ex=3)   # AISC Manual Table 7-6
 ```
 
-### Applied moment to beam
+Beam inputs also accept the project-file format used by the Steel Beam Designer app
+(`dist` with `psf` × `trib`, `points`), see `examples/example-project.json`. The app's
+**Open/Save** buttons read and write that format.
+
+## Units and conventions
+
+- Inputs: feet for member lengths, inches for connection geometry, kips, kip-ft, ksi, psf.
+- Loads positive downward; sagging moment positive (top flange in compression).
+- Load types: `D`, `L`, `Lr`, `S`, `R`, `W`, `E` (enter seismic as QE; ρ or Ω0 and 0.2 SDS D are applied).
+- Strength checks use ASCE 7-22 LRFD combinations; deflections use ASD combinations
+  (live: L, Lr or 0.7S alone; total: gravity and wind combinations). Cantilevers use 2L.
+
+## Validation
+
+`python -m pytest tests -q` runs the validation suite (45 cases), including:
+
+| Case | Published | Spanwise |
+|---|---|---|
+| W18x50 φMp, AISC Example F.1-1A | 378.8 kip-ft | 378.8 |
+| W18x50 Lb = 11.67 ft, Cb = 1, Example F.1-2A | 302 kip-ft | 302.4 |
+| W21x48 flange local buckling, Example F.3A | 397.7 kip-ft | 397.9 |
+| W14x132 Lc = 30 ft, Manual Table 4-1a | 892 kip | 893 |
+| W14x90 Lc = 15 ft, Manual Table 4-1a | 1000 kip | 1003 |
+| W14x99 beam-column, Example H.1A | 0.928 | 0.929 |
+| Bolt group C, n = 3, ex = 3 in., Table 7-6 | 1.75 | 1.75 |
+| Two weld lines, concentric, Table 8-4 | C = 3.71 | 3.71 |
+| 3/4 in stud, solid slab, Manual Table 3-21 | 21.5 / 17.1 kip | 21.5 / 17.1 |
+| L6x4x1/2 connected by the short leg, E5 | 77.0 kip | 77.0 |
+| Closed-form beam cases (simple, cantilever, two-span) | Manual Table 3-23 | within 0.2 % |
+
+The beam module reproduces the validated Steel Beam Designer engine exactly on the
+five-beam example project (`examples/example-project.json`).
+
+## Limitations
+
+Frames: AISC 341 seismic detailing (SMF/IMF/SCBF requirements, capacity design, expected-strength
+brace forces) is not checked, live load is not patterned in frames, and panel zone deformation is not modeled.
+Wood: DF-L species and generic SCL values only; verify proprietary products against their evaluation reports.
+
+Not checked in the steel beam module: ponding, continuous composite beams, slender-web girders (F5),
+single-angle principal-axis flexure for unbraced unequal-leg angles, concrete anchorage (ACI 318 Chapter 17), and support-side checks of
+connections. The engineer of record is responsible for the design.
+
+## Project layout
+
 ```
-p = PointLoad(moment = 3 * units.kft, type = 'D')
+steeldesign/          engine (pure Python + numpy)
+  members.py          member strength for every AISC shape family (Ch. D–G)
+  beam.py             beam FE analysis and checks
+  column.py           columns and beam-columns (Ch. E, F, H, App. 8)
+  tension.py          tension members (Ch. D)
+  combos.py           ASCE 7-22 load combinations
+  composite.py        composite beams (Ch. I)
+  vibration.py        floor vibration (Design Guide 11)
+  lintel.py           single-angle lintels (F10)
+  frame2d.py          plane frame solver with end releases and P-Δ / P-δ
+  frames.py           moment and braced frames (Direct Analysis Method, drift)
+  wood.py             wood beams per the NDS (ASD)
+  woodcolumn.py, woodshearwall.py             wood columns (NDS) and shear walls (SDPWS)
+  concretebeam.py, concretecolumn.py, rebardev.py   ACI 318-19
+  slenderwall.py, masonrywall.py              out-of-plane walls (ACI 318 11.8, TMS 402)
+  footing.py, polefooting.py, foundtools.py   footings, pole embedment, piles, slab on grade, elastic foundation
+  retainingwall.py    cantilevered and restrained retaining walls
+  seismic.py, wind.py, windcc.py, snow.py, diaphragm.py, asce7tools.py, loadgroups.py   ASCE 7-22 loads
+  torsion.py, genbeam.py, sectionprops.py     torsion (DG9), general beam analysis, section properties
+  connections/        bolts, welds, shear tab, double angle, moment (BFP), base plate, bearing plate
+  data/shapes.json    AISC Shapes Database v16.0
+server/app.py         FastAPI JSON API + static site
+web/                  landing page and single-page app (vanilla JS, no build step)
+tests/                validation suite
+tools/build_shapes.py rebuilds the shape database
+steel_beam_analysis/  legacy LaTeX report generator (see LEGACY_README.md)
 ```
 
-## Create an area load object
-```
-distLoad1 = AreaLoad(iLoc = 0 * units.ft, jLoc = 19 * units.ft, load = 23 * units.psf, iTrib = 0.67 * units.ft, jTrib = 0.67 * units.ft, type = 'D', desc = 'typ floor')
-```
-The area load object starts at a particular point, ends at another point, and has an associated tributary area. The tributary area can vary along the length of the load in order to create a trapezoidal loading condition.
-
-## Create a line load object
-```
-lineLoad1 = LineLoad(iLoc = 0 * units.ft, jLoc = 13 * units.ft, iLineLoad = 0.026 * units.klf, jLineLoad = 0.02 * units.klf, type = 'D', desc = 'floor')
-```
-The line load object is similar to the area load object, except the line load's units are in force per foot, and there is no tributary area associated with the line load.
-
-## Create a beam object
-
-Once nodes, point loads, area loads, and/or line loads have been defined, it's time to create the beam object.
-
-`nodes` is defined as a list of all of the nodes on the beam <br />
-`rawDistLoads` is defined as a list of all line loads and area loads on the beam <br />
-`considerSelfWeight` can be set to `True` or `False`. This sets whether self weight is considered as an applied load. <br />
-`depthClass` is the nominal depth of the beam (i.e. for a W10x100, this would be 10) <br />
-`weightClass` is the weight per foot of the beam (i.e. for a W10x100, this would be 100) <br />
-`eleSpacing` is the spacing of elements in the finite element mesh. A finer mesh produces smoother moment, shear and deflection envelopes, but does not impact the overall DCRs. Using a finer mesh increases the solution time. A mesh size between 1 inch and 12 inches is appropiate for most problems. <br />
-`name` is the name of the beam used in the analysis report <br />
-`outputPath` is the file path where the program saves the output report <br />
-
-An example for creating the beam is as follows:
-
-```
-beam = SteelBeam(nodes, rawDistLoads = lineLoads, considerSelfWeight = True,
-depthClass = 10, weightClass = 12, eleSpacing = 2 * units.inch, outputPDF = True, name = 'Test3', outputPath = 'output_reports/test3')
-```
-
-To print out the demand capacity ratio (DCR aka stress ratio) for both bending and shear to the terminal, add the following line at the end:
-```
-print(beam)
-```
-
-# License
-
-Copyright (c) 2022 Jesse Bluestein
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Shape data: AISC Shapes Database v16.0, as packaged in the Apache-2.0 `steelpy` project.

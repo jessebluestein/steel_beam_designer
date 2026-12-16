@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanwise — structural calculations for steel, concrete, wood, masonry and foundations</title>
+<meta name="description" content="Design steel beams, columns, tension members and connections to AISC 360-22 and ASCE 7-22, with live diagrams and printable calc sheets.">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/landing.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""> Spanwise</a>
+    <nav class="links">
+      <a href="#features">Features</a>
+      <a href="#modules">Modules</a>
+      <a href="#basis">Code basis</a>
+      <a href="/docs">API</a>
+      <a class="cta sm" href="/app">Open the app</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <div class="hero-copy">
+      <span class="eyebrow">AISC 360 · ACI 318 · NDS · TMS 402 · ASCE 7</span>
+      <h1>Structural design that shows its work.</h1>
+      <p class="lede">Steel, concrete, wood and masonry members, connections, footings, retaining walls and lateral loads in one place. Every result comes with the governing load combination, the code equation it came from, and a calc sheet ready for the permit set.</p>
+      <div class="hero-cta">
+        <a class="cta" href="/app#beam">Design a beam →</a>
+        <a class="cta ghost" href="/app#column">Check a column</a>
+      </div>
+      <ul class="proof">
+        <li><b>2,299</b> AISC shapes</li>
+        <li><b>50+</b> design modules</li>
+        <li><b>Validated</b> against AISC design examples</li>
+      </ul>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="window">
+        <div class="win-bar"><i></i><i></i><i></i><span>W16×31 · FB-2 · PASS 0.86</span></div>
+        <svg viewBox="0 0 520 370">
+          <defs>
+            <linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".45"/><stop offset="1" stop-color="#3b82f6" stop-opacity=".05"/></linearGradient>
+            <marker id="ar" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,0 L5,10 z" fill="#f97316"/></marker>
+          </defs>
+          <g opacity=".9">
+            <rect x="40" y="58" width="440" height="22" fill="#94a3b8" fill-opacity=".18" stroke="#94a3b8"/>
+            <text x="260" y="73" text-anchor="middle" font-size="11" fill="#cbd5e1">D 0.36 klf · L 0.80 klf</text>
+            <line x1="330" y1="14" x2="330" y2="84" stroke="#f97316" stroke-width="2.5" marker-end="url(#ar)"/>
+            <text x="338" y="28" font-size="11" fill="#fdba74">P 6.4 k</text>
+            <rect x="40" y="88" width="440" height="16" rx="2" fill="#cbd5e1" stroke="#e2e8f0"/>
+            <polygon points="40,105 31,121 49,121" fill="#0f172a" stroke="#e2e8f0"/>
+            <polygon points="480,105 471,121 489,121" fill="#0f172a" stroke="#e2e8f0"/>
+          </g>
+          <path class="moment" d="M40,150 C120,222 220,246 330,240 C400,234 450,200 480,150 Z" fill="url(#mg)" stroke="#60a5fa" stroke-width="2"/>
+          <line x1="40" y1="150" x2="480" y2="150" stroke="#475569"/>
+          <circle cx="318" cy="241" r="4" fill="#fff"/>
+          <text x="330" y="262" font-size="12" fill="#e2e8f0" font-weight="700">Mu = 118.6 k-ft</text>
+          <g class="bars" transform="translate(40,300)">
+            <text x="0" y="0" font-size="11" fill="#94a3b8">Flexure</text><rect x="80" y="-9" width="160" height="8" rx="4" fill="#1e293b"/><rect x="80" y="-9" width="138" height="8" rx="4" fill="#22c55e"/>
+            <text x="0" y="22" font-size="11" fill="#94a3b8">Shear</text><rect x="80" y="13" width="160" height="8" rx="4" fill="#1e293b"/><rect x="80" y="13" width="45" height="8" rx="4" fill="#22c55e"/>
+            <text x="0" y="44" font-size="11" fill="#94a3b8">Deflection</text><rect x="80" y="35" width="160" height="8" rx="4" fill="#1e293b"/><rect x="80" y="35" width="118" height="8" rx="4" fill="#22c55e"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features wrap">
+  <div class="feat">
+    <div class="ic">⚡</div>
+    <h3>Live results</h3>
+    <p>Change a span, a load or a brace and the checks, diagrams and reactions update as you type. No "run" button.</p>
+  </div>
+  <div class="feat">
+    <div class="ic">🔍</div>
+    <h3>Transparent calcs</h3>
+    <p>Each check lists demand, capacity, DCR, the governing combination and the AISC equation number, so a reviewer can follow it.</p>
+  </div>
+  <div class="feat">
+    <div class="ic">📐</div>
+    <h3>Real analysis</h3>
+    <p>Finite-element analysis for continuous beams and cantilevers, span-by-span pattern live load, Cb from the actual moment diagram, and the IC method for bolt and weld groups.</p>
+  </div>
+  <div class="feat">
+    <div class="ic">🖨️</div>
+    <h3>Calc sheets</h3>
+    <p>One click prints a letter-size calc sheet with the sketch, checks and calculation steps. Projects save to a JSON file you can reopen later.</p>
+  </div>
+  <div class="feat">
+    <div class="ic">🎯</div>
+    <h3>Auto-sizing</h3>
+    <p>"Size it" searches the whole AISC database for the lightest beam, column or base plate that passes every check.</p>
+  </div>
+  <div class="feat">
+    <div class="ic">🧩</div>
+    <h3>Open API</h3>
+    <p>The same engine is a Python package and a JSON API, so you can script a whole calc package or connect it to your own tools.</p>
+  </div>
+</section>
+
+<section id="modules" class="modules">
+  <div class="wrap">
+    <h2>More than fifty modules, one engine</h2>
+    <p class="sec-lede">Steel, concrete, wood, masonry, foundations and loads for a typical building.</p>
+    <div class="mod-grid">
+      <a class="mod" href="/app#beam"><b>Beams</b><span>W, HSS, channel, tee and pipe beams. Continuous spans, cantilevers, fixed ends, point and tapered loads, bracing on either flange, J10 web checks.</span></a>
+      <a class="mod" href="/app#beam"><b>Wood alternatives</b><span>Every steel beam shows the lightest sawn lumber, glulam, LVL and PSL that work, checked to the NDS (ASD), with a printable calc.</span></a>
+      <a class="mod" href="/app#composite"><b>Composite beams</b><span>Chapter I: stud strength by deck geometry, plastic PNA anywhere in slab or steel, construction stage, camber, lower-bound deflection, auto-sizing with stud counts.</span></a>
+      <a class="mod" href="/app#vibration"><b>Floor vibration</b><span>Design Guide 11 walking excitation: beam, girder and combined modes, effective panel weight, acceleration against the tolerance limit.</span></a>
+      <a class="mod" href="/app#lintel"><b>Angle lintels</b><span>Single angles over masonry openings: F10 flexure, arching loads, L/600 deflection, seat width, auto-sizing.</span></a>
+      <a class="mod" href="/app#column"><b>Columns & beam-columns</b><span>Flexural, torsional and flexural-torsional buckling, slender elements (E7), H1 interaction with B1 amplification, P–M diagrams.</span></a>
+      <a class="mod" href="/app#momentframe"><b>Moment frames</b><span>Multi-bay, multi-story frames by the Direct Analysis Method: second-order analysis, notional loads, leaning columns, H1 checks, wind and seismic drift, auto-sizing.</span></a>
+      <a class="mod" href="/app#bracedframe"><b>Braced frames</b><span>X, chevron or single-diagonal bracing: brace buckling and yielding, beam-columns, drift with the stability coefficient, auto-sizing.</span></a>
+      <a class="mod" href="/app#tension"><b>Tension members</b><span>Yielding and rupture with net area and the Table D3.1 shear lag factors.</span></a>
+      <a class="mod" href="/app#sheartab"><b>Shear tabs</b><span>Conventional single-plate connections: eccentric bolt group, bearing, block shear, plate flexure, welds.</span></a>
+      <a class="mod" href="/app#doubleangle"><b>Double-angle connections</b><span>All-bolted clip angles: bolts in double and single shear, bearing and tearout, angle shear and block shear, coped beam webs.</span></a>
+      <a class="mod" href="/app#momentbfp"><b>Moment connections</b><span>Bolted flange plates: F13 flange rupture, plate tension, compression and block shear, welds, column J10 checks and panel zone shear.</span></a>
+      <a class="mod" href="/app#boltgroup"><b>Bolt groups</b><span>Instantaneous center of rotation and elastic methods for any rectangular pattern and load angle.</span></a>
+      <a class="mod" href="/app#weldgroup"><b>Weld groups</b><span>Line, C, L, box and parallel welds with the directional strength increase.</span></a>
+      <a class="mod" href="/app#baseplate"><b>Base plates</b><span>Design Guide 1: axial, small and large eccentricity, uplift, anchor rods, auto-sizing.</span></a>
+      <a class="mod" href="/app#bearingplate"><b>Bearing plates</b><span>Beam bearing on concrete or masonry with web yielding and crippling.</span></a>
+      <a class="mod" href="/app#torsion"><b>Beam torsion</b><span>Design Guide 9 warping and pure torsion stresses with bending, and the angle of twist.</span></a>
+      <a class="mod" href="/app#seismic"><b>Seismic and wind loads</b><span>ASCE 7-22 base shear by ELF, MWFRS and components-and-cladding wind, snow loads and drifts, wall anchorage, component forces.</span></a>
+      <a class="mod" href="/app#diaphragm"><b>Rigid diaphragms</b><span>Story shear to walls and frames with inherent and accidental torsion and the torsional irregularity check.</span></a>
+      <a class="mod" href="/app#concretebeam"><b>Concrete beams and columns</b><span>ACI 318-19: strain compatibility flexure, shear and stirrups, cracked deflection, biaxial P-M-M columns, development lengths.</span></a>
+      <a class="mod" href="/app#slenderwall"><b>Tilt-up and masonry walls</b><span>Slender walls out of plane with P-delta moments, cracking and service deflection.</span></a>
+      <a class="mod" href="/app#woodshearwall"><b>Wood columns, shear walls and more</b><span>Flitch beams and bolted ledgers; NDS columns and SDPWS segmented shear walls with holdowns, deflection, drift and anchor bolts.</span></a>
+      <a class="mod" href="/app#spreadfooting"><b>Footings</b><span>Spread, wall and pole footings, pile groups, slab-on-grade point loads and beams on elastic foundations.</span></a>
+      <a class="mod" href="/app#retainingwall"><b>Retaining walls</b><span>Cantilevered and restrained walls with concrete or CMU stems: stability, stem and footing design, auto-sizing.</span></a>
+      <a class="mod" href="/app#sectionprops"><b>Analysis tools</b><span>2D frames and trusses with templates and member checks, general beam analysis for any material and built-up section properties.</span></a>
+      <a class="mod" href="/app#package"><b>Calc package</b><span>Collect calcs from every module and print one set with a cover sheet, index and pass/fail summary.</span></a>
+      <a class="mod" href="/app#shapes"><b>Shapes database</b><span>All 2,299 shapes in AISC Shapes Database v16.0, searchable and sortable.</span></a>
+    </div>
+  </div>
+</section>
+
+<section id="basis" class="basis wrap">
+  <div>
+    <h2>Code basis</h2>
+    <p class="sec-lede">Built on the documents your building department adopts.</p>
+    <ul class="ticks">
+      <li><b>AISC 360-22</b> Specification for Structural Steel Buildings, LRFD: Chapters B, C (Direct Analysis Method), D, E, F, G, H, I, J and Appendix 8.</li>
+      <li><b>ASCE 7-22</b> strength and allowable-stress load combinations, including seismic with ρ or Ω0 and the vertical effect 0.2 SDS D.</li>
+      <li><b>AISC Steel Construction Manual, 16th Ed.</b> Parts 7 to 10 and 14 for bolt groups, weld groups, shear tabs and bearing plates.</li>
+      <li><b>AISC Design Guide 1</b>, 3rd Ed., for column base plates.</li>
+      <li><b>AISC Design Guide 11</b>, 2nd Ed., for floor vibration from walking.</li>
+      <li><b>AWC NDS</b> (ASD), NDS Supplement design values and <b>SDPWS</b> for wood beams, columns and shear walls.</li>
+      <li><b>ACI 318-19</b> for concrete beams, columns, walls and footings; <b>TMS 402</b> for masonry.</li>
+      <li><b>ASCE 7-22</b> Chapters 4, 7, 12, 13, 26, 27 and 30 for live, snow, seismic and wind loads; <b>IBC</b> 1807 for pole footings and retaining walls.</li>
+    </ul>
+  </div>
+  <div class="valid">
+    <h3>Checked against published examples</h3>
+    <table>
+      <tr><th>Case</th><th>Published</th><th>Spanwise</th></tr>
+      <tr><td>W18×50 φMp (F.1-1A)</td><td>378.8 k-ft</td><td>378.8</td></tr>
+      <tr><td>W18×50, Lb = 11.67 ft (F.1-2A)</td><td>302 k-ft</td><td>302.4</td></tr>
+      <tr><td>W21×48 flange local buckling (F.3A)</td><td>397.7 k-ft</td><td>397.9</td></tr>
+      <tr><td>W14×132, Lc = 30 ft (Table 4-1a)</td><td>892 k</td><td>893</td></tr>
+      <tr><td>W14×99 beam-column (H.1A)</td><td>0.93</td><td>0.929</td></tr>
+      <tr><td>Bolt group C, n = 3, ex = 3 in. (Table 7-6)</td><td>1.75</td><td>1.75</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Run your next beam in under a minute.</h2>
+    <a class="cta" href="/app">Open Spanwise →</a>
+  </div>
+</section>
+
+<footer class="foot wrap">
+  <span>Spanwise · AISC 360-22 / ASCE 7-22</span>
+  <span>Results are a design aid. The engineer of record is responsible for the design.</span>
+</footer>
+</body>
+</html>
