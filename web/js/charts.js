@@ -117,7 +117,12 @@ export function xyChart({ curves = [], points = [], xLabel = "", yLabel = "", he
 }
 
 // ------------------------------------------------------------ result widgets
-export function banner(ok, title, meta, dcr, label = "Max DCR") {
+export function banner(ok, title, meta, dcr, label = "Max DCR", info = null) {
+  // info: {badge, value} for modules that report loads rather than a pass/fail check
+  if (info) return h("div", { class: "banner info" },
+    h("span", { class: "badge" }, info.badge),
+    h("div", {}, h("div", { class: "title" }, title), h("div", { class: "meta" }, meta)),
+    h("div", { class: "big" }, h("div", { class: "v" }, info.value), h("div", { class: "l" }, label)));
   return h("div", { class: "banner " + (ok ? "ok" : "bad") },
     h("span", { class: "badge" }, ok ? "PASS" : "FAIL"),
     h("div", {}, h("div", { class: "title" }, title), h("div", { class: "meta" }, meta)),

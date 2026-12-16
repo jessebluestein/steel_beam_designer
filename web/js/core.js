@@ -106,6 +106,8 @@ const P = {
   beam: "M3 8h18M3 16h18M7 8v8M17 8v8",
   composite: "M3 5h18v4H3zM7 9v2M12 9v2M17 9v2M5 11h14M12 11v8M5 19h14",
   wave: "M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0M2 19h20",
+  quake: "M2 12h3l2-6 3 12 3-9 2 6 2-3h5M4 21h16",
+  wind: "M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5",
   lintel: "M3 4h18v6H3zM3 7h18M9 4v3M15 7v3M5 10v10M19 10v10M5 12h14",
   column: "M8 3h8M8 21h8M12 3v18M9 7h6M9 17h6",
   tension: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",

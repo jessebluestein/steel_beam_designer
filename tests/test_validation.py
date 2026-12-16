@@ -543,3 +543,50 @@ def test_seismic_drift_amplified_and_rho_for_moment_frames():
         assert s["amp"] == pytest.approx(1 / (1 - s["theta"]))
         assert s["drift"] == pytest.approx(3.0 * s["delta_xe"] * s["amp"], rel=1e-9)
     assert s["allow"] == pytest.approx(0.020 * 180 / 1.3, rel=1e-9)
+
+
+# ----------------------------------------------------------------------------- ASCE 7-22 loads
+def test_seismic_elf_hand_values():
+    from steeldesign import seismic
+    r = seismic.analyze({"SDS": 1.0, "SD1": 0.6, "S1": 0.6, "risk": "II", "system": "wood_wsp_bearing",
+                         "levels": [{"h": 10, "w": 100}, {"h": 20, "w": 80}]})
+    assert r["Ta"] == pytest.approx(0.02 * 20 ** 0.75, rel=1e-9)
+    assert r["Cs"] == pytest.approx(1.0 / 6.5, rel=1e-9)             # T < Ts, Eq. 12.8-3 governs
+    assert r["V"] == pytest.approx(180 / 6.5, rel=1e-9)
+    roof, lvl1 = r["levels"]
+    assert roof["Fx"] == pytest.approx(r["V"] * 1600 / 2600, rel=1e-9)   # k = 1: w h / Σ w h
+    assert lvl1["Vx"] == pytest.approx(r["V"], rel=1e-9)
+    assert lvl1["Fpx"] == pytest.approx(0.2 * 1.0 * 1.0 * 100)        # minimum 0.2 SDS Ie wpx governs
+    assert r["M_base"] == pytest.approx(roof["Fx"] * 20 + lvl1["Fx"] * 10, rel=1e-9)
+    assert r["sdc"] == "D"
+
+
+def test_seismic_limits_and_sdc():
+    from steeldesign import seismic
+    # long period: upper limit SD1/(T R/Ie); S1 >= 0.6 minimum 0.5 S1/(R/Ie)
+    r = seismic.analyze({"SDS": 1.2, "SD1": 0.7, "S1": 0.8, "risk": "III", "system": "steel_smf", "period_type": "steel_mrf",
+                         "levels": [{"h": 150, "w": 5000}]})
+    T = 0.028 * 150 ** 0.8
+    assert r["Cs"] == pytest.approx(max(0.7 / (T * 8 / 1.25), 0.044 * 1.2 * 1.25, 0.5 * 0.8 / (8 / 1.25)), rel=1e-9)
+    assert r["sdc"] == "E"
+    assert seismic.sdc(0.3, 0.1, 0.1, "II") == "B" and seismic.sdc(0.3, 0.1, 0.1, "IV") == "C"
+    assert seismic._cu(0.25) == pytest.approx(1.45)
+
+
+def test_wind_velocity_pressure_and_walls():
+    from steeldesign import wind
+    assert wind.kz(33, "C") == pytest.approx(1.0, abs=0.005)
+    assert wind.kz(10, "B") == pytest.approx(wind.kz(15, "B"))
+    r = wind.analyze({"V": 100, "exposure": "C", "B": 50, "L": 100, "eave_height": 30, "roof": "flat",
+                      "levels": [{"z": 15}, {"z": 30}]})
+    Kh = 2.41 * (30 / 2460) ** (2 / 9.8)
+    assert r["qh"] == pytest.approx(0.00256 * Kh * 100 ** 2, rel=1e-9)
+    lee = next(s for s in r["surfaces"] if s["surface"] == "Leeward wall")
+    assert lee["Cp"] == pytest.approx(-0.3)                            # L/B = 2
+    assert lee["p_ext"] == pytest.approx(r["qh"] * 0.85 * 0.85 * -0.3, rel=1e-9)
+    # roof level: tributary 22.5-30 ft, windward 0.8 with qz + leeward 0.3 with qh
+    top = r["levels"][0]
+    lo = (0.00256 * wind.kz(22.5, "C") * 1e4 * 0.8 + r["qh"] * 0.3) * 0.7225 * 7.5 * 50 / 1000
+    hi = (r["qh"] * 0.8 + r["qh"] * 0.3) * 0.7225 * 7.5 * 50 / 1000
+    assert lo < top["F"] < hi
+    assert wind.ke(5000) == pytest.approx(math.exp(-0.181), rel=1e-6)

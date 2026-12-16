@@ -336,3 +336,6 @@ table.data tr.click:hover td { background: var(--panel-2); }
 .frame-sketch { width: 100%; }
 .frame-members tr.clickable { cursor: pointer; }
 .frame-members tr.clickable:hover td, .frame-members tr.sel td { background: var(--brand-soft); }
+
+/* load modules: informational banner */
+.banner.info .badge { background: var(--brand-soft); color: var(--brand-2); }

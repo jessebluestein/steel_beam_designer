@@ -90,3 +90,11 @@ def test_wood_catalog_and_custom_member():
     assert j["b"] == 4.5 and j["diagrams"]["x"] and max(j["diagrams"]["M_max"]) > 5
     bad = client.post("/api/wood/check", json={"model": m, "member": {"custom": True, "kind": "glulam", "grade": "DF-L No.1", "b": 3, "d": 12}})
     assert bad.status_code == 400
+
+
+def test_load_endpoints():
+    s = client.post("/api/loads/seismic", json={"SDS": 1.0, "SD1": 0.6, "S1": 0.6, "levels": [{"h": 12, "w": 50}]})
+    assert s.status_code == 200 and s.json()["V"] > 0
+    assert client.get("/api/loads/seismic/meta").json()["systems"]
+    w = client.post("/api/loads/wind", json={"V": 110, "exposure": "B", "B": 40, "L": 60, "eave_height": 12, "roof": "gable", "roof_angle": 26.6})
+    assert w.status_code == 200 and w.json()["base_shear"] > 0
