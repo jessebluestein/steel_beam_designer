@@ -1,5 +1,7 @@
 # Spanwise
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/jessebluestein/steel_beam_designer/tree/claude/funny-gauss-rzzy9j)
+
 A structural design suite in the browser: steel to **AISC 360-22 (LRFD)**, concrete to **ACI 318-19**,
 wood to the **NDS (ASD)** and **SDPWS**, masonry to **TMS 402**, loads to **ASCE 7-22**, plus foundations,
 retaining walls and analysis tools. Live diagrams, step-by-step calculations and printable calc sheets.
