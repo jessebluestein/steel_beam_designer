@@ -86,7 +86,7 @@ export function lineChart(series, opts = {}) {
 }
 
 /** XY chart with arbitrary curves and point markers (interaction diagrams, column curves). */
-export function xyChart({ curves = [], points = [], xLabel = "", yLabel = "", height = 260, xMin = 0, yMin = 0 }) {
+export function xyChart({ curves = [], points = [], xLabel = "", yLabel = "", height = 260, xMin = 0, yMin = 0, xDec = 0, yDec = 0 }) {
   const W = 420, H = height, m = { l: 50, r: 12, t: 12, b: 40 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const all = curves.flatMap(c => c.pts).concat(points.map(p => [p.x, p.y]));
@@ -97,14 +97,14 @@ export function xyChart({ curves = [], points = [], xLabel = "", yLabel = "", he
   const X = v => m.l + (v - x0) / (x1 - x0) * iw, Y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
   const svg = h("svg", { class: "chart xy", viewBox: `0 0 ${W} ${H}` });
   const g = h("g", { class: "grid" });
-  yt.forEach(v => g.append(h("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }), h("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, 0))));
-  xt.forEach(v => g.append(h("line", { x1: X(v), x2: X(v), y1: m.t, y2: m.t + ih }), h("text", { x: X(v), y: H - 22, "text-anchor": "middle" }, fmt(v, 0))));
+  yt.forEach(v => g.append(h("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }), h("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, yDec))));
+  xt.forEach(v => g.append(h("line", { x1: X(v), x2: X(v), y1: m.t, y2: m.t + ih }), h("text", { x: X(v), y: H - 22, "text-anchor": "middle" }, fmt(v, xDec))));
   svg.append(g);
   svg.append(h("text", { x: m.l + iw / 2, y: H - 5, "text-anchor": "middle" }, xLabel));
   svg.append(h("text", { x: 12, y: m.t + ih / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${m.t + ih / 2})` }, yLabel));
   for (const c of curves) {
     const d = c.pts.map(p => `${X(p[0])},${Y(p[1])}`).join(" ");
-    if (c.fill) svg.append(h("polygon", { points: d + ` ${X(c.pts[c.pts.length - 1][0])},${Y(0)} ${X(0)},${Y(0)}`, fill: c.color, "fill-opacity": .1 }));
+    if (c.fill) svg.append(h("polygon", { points: d + ` ${X(c.pts[c.pts.length - 1][0])},${Y(0)} ${X(c.pts[0][0])},${Y(0)}`, fill: c.color, "fill-opacity": .1 }));
     svg.append(h("polyline", { points: d, fill: "none", stroke: c.color, "stroke-width": 2, "stroke-dasharray": c.dash || null }));
   }
   for (const p of points) {

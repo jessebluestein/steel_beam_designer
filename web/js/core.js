@@ -105,6 +105,7 @@ export const today = () => { const d = new Date(); return `${d.getMonth() + 1}/$
 const P = {
   beam: "M3 8h18M3 16h18M7 8v8M17 8v8",
   composite: "M3 5h18v4H3zM7 9v2M12 9v2M17 9v2M5 11h14M12 11v8M5 19h14",
+  wave: "M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0M2 19h20",
   column: "M8 3h8M8 21h8M12 3v18M9 7h6M9 17h6",
   tension: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
   dbl: "M4 4v16M4 4h3v16H4M20 4v16M20 4h-3v16h3M10 4v16h4V4M8.5 8h7M8.5 12h7M8.5 16h7",

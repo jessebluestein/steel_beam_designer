@@ -294,3 +294,40 @@ def test_moment_bfp_hand_values():
     Afn = Afg - 2 * (15 / 16 + 1 / 16) * 0.57
     assert cap["Beam flexure with flange holes"] == pytest.approx(0.9 * 65 * Afn / Afg * 88.9 / 12, rel=2e-3)
     assert cap["Bolts: shear and bearing/tearout"] == pytest.approx(8 * 0.75 * 54 * math.pi * 0.875 ** 2 / 4, rel=1e-4)
+
+
+# ------------------------------------------------------------------ floor vibration
+def test_vibration_beam_only_hand_calc():
+    from steeldesign import shapes, vibration
+    from steeldesign.common import E
+    r = vibration.analyze({"beam": "W18x35", "Lj": 30, "S": 10, "girder": None,
+                           "slab": {"tc": 6.25, "hr": 3, "fc": 4, "wc": 110, "deck_psf": 2},
+                           "sdl": 4, "live": 11, "beta": 0.03, "ao": 0.5, "floor_width": 1000})
+    s = shapes.get("W18x35")
+    Ec = 110 ** 1.5 * 2
+    n = E / (1.35 * Ec)
+    It, _ = vibration.composite_I(s, 120, 6.25, 3, n)
+    w = ((110 * (3.25 + 1.5) / 12 + 2 + 15) * 10 + 35) / 1000
+    dj = 5 * w / 12 * 360 ** 4 / (384 * E * It)
+    fn = 0.18 * (386.1 / dj) ** 0.5
+    assert r["fn"] == pytest.approx(fn, rel=1e-6)
+    Ds = 4.75 ** 3 / n
+    Bj = 2.0 * (Ds / (It / 10)) ** 0.25 * 30
+    W = w / 10 * Bj * 30
+    assert r["W"] == pytest.approx(W, rel=1e-6)
+    assert r["ap"] == pytest.approx(0.065 * math.exp(-0.35 * fn) / (0.03 * W) * 100, rel=1e-6)
+
+
+def test_vibration_composite_I_parallel_axis():
+    from steeldesign import shapes, vibration
+    s = shapes.get("W18x35")
+    # no slab (b -> 0) gives the steel Ix
+    I0, _ = vibration.composite_I(s, 1e-9, 6.25, 3, 9)
+    assert I0 == pytest.approx(s["Ix"], rel=1e-6)
+
+
+def test_vibration_girder_lowers_frequency():
+    from steeldesign import vibration
+    a = vibration.analyze({"beam": "W18x35", "girder": None})
+    b = vibration.analyze({"beam": "W18x35", "girder": "W24x55", "Lg": 30})
+    assert b["fn"] < a["fn"]
