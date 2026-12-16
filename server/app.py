@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall, loadgroups, concretecolumn, rebardev, snow, windcc, concreteshearwall, masonryshearwall, framegen  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools, torsion, retainingwall, slenderwall, masonrywall, loadgroups, concretecolumn, rebardev, snow, windcc, concreteshearwall, masonryshearwall, framegen, flitch, woodledger, masonrybeam  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -295,6 +295,21 @@ def walls_masonry_shear(model: dict = Body(...)):
 @app.post("/api/frame2d")
 def frame2d_general(model: dict = Body(...)):
     return run(framegen.analyze, model)
+
+
+@app.post("/api/wood/flitch")
+def wood_flitch(model: dict = Body(...)):
+    return run(flitch.analyze, model)
+
+
+@app.post("/api/wood/ledger")
+def wood_ledger(model: dict = Body(...)):
+    return run(woodledger.analyze, model)
+
+
+@app.post("/api/walls/masonry-beam")
+def masonry_beam(model: dict = Body(...)):
+    return run(masonrybeam.analyze, model)
 
 
 @app.post("/api/general-beam")
