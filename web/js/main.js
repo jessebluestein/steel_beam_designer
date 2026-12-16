@@ -69,7 +69,7 @@ function build() {
   }
   const main = h("main", { class: "main" });
   const top = h("header", { class: "topbar" },
-    h("a", { class: "logo", href: "/" }, h("img", { src: "/img/logo.svg", class: "logo-mark", alt: "" }), "Steel Designer", h("small", {}, "AISC 360-22")),
+    h("a", { class: "logo", href: "/" }, h("img", { src: "/img/logo.svg", class: "logo-mark", alt: "" }), "Spanwise", h("small", {}, "AISC 360-22")),
     h("span", { class: "spacer" }),
     h("span", { class: "code-chip" }, "LRFD · ASCE 7-22"),
     h("button", { class: "tb-btn", title: "Toggle dark mode", onclick: () => {
@@ -88,7 +88,7 @@ function build() {
     const head = h("div", { class: "page-head" }, h("div", {}, h("h1", {}, m.title), h("div", { class: "sub" }, m.sub || "")), actions);
     const body = h("div", { style: { flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" } });
     main.replaceChildren(head, body);
-    document.title = `${m.title} · Steel Designer`;
+    document.title = `${m.title} · Spanwise`;
     try { m.mount(body, actions); } catch (e) { body.append(h("div", { class: "err", style: { margin: "20px" } }, String(e))); console.error(e); }
   }
   window.addEventListener("hashchange", route);

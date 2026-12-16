@@ -1,4 +1,4 @@
-"""Steel Designer web server: JSON API over the steeldesign engine plus the static site.
+"""Spanwise web server: JSON API over the steeldesign engine plus the static site.
 
 Run:  uvicorn server.app:app --reload        (from the repository root)
 Then open http://127.0.0.1:8000/
@@ -27,7 +27,7 @@ from steeldesign.version import __version__  # noqa: E402
 
 WEB = ROOT / "web"
 
-app = FastAPI(title="Steel Designer API", version=__version__,
+app = FastAPI(title="Spanwise API", version=__version__,
               description="AISC 360-22 / ASCE 7-22 steel member and connection design.")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 

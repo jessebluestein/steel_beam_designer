@@ -1,4 +1,4 @@
-# Steel Designer
+# Spanwise
 
 A structural design suite in the browser: steel to **AISC 360-22 (LRFD)**, concrete to **ACI 318-19**,
 wood to the **NDS (ASD)** and **SDPWS**, masonry to **TMS 402**, loads to **ASCE 7-22**, plus foundations,
@@ -132,7 +132,7 @@ Beam inputs also accept the project-file format used by the Steel Beam Designer 
 
 `python -m pytest tests -q` runs the validation suite (45 cases), including:
 
-| Case | Published | Steel Designer |
+| Case | Published | Spanwise |
 |---|---|---|
 | W18x50 φMp, AISC Example F.1-1A | 378.8 kip-ft | 378.8 |
 | W18x50 Lb = 11.67 ft, Cb = 1, Example F.1-2A | 302 kip-ft | 302.4 |
