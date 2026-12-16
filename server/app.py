@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -149,6 +149,31 @@ def loads_seismic_meta():
 @app.post("/api/loads/wind")
 def loads_wind(model: dict = Body(...)):
     return run(wind.analyze, model)
+
+
+@app.post("/api/loads/diaphragm")
+def loads_diaphragm(model: dict = Body(...)):
+    return run(diaphragm.analyze, model)
+
+
+@app.post("/api/loads/wall-anchorage")
+def loads_wall_anchorage(model: dict = Body(...)):
+    return run(asce7tools.wall_anchorage, model)
+
+
+@app.post("/api/loads/component")
+def loads_component(model: dict = Body(...)):
+    return run(asce7tools.component, model)
+
+
+@app.post("/api/loads/live-reduction")
+def loads_live_reduction(model: dict = Body(...)):
+    return run(asce7tools.live_reduction, model)
+
+
+@app.get("/api/loads/live-reduction/meta")
+def loads_live_reduction_meta():
+    return asce7tools.meta()
 
 
 @app.post("/api/frame/analyze")

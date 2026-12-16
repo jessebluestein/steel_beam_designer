@@ -1,0 +1,90 @@
+"""Rigid diaphragm, wall anchorage, component force and live load reduction against hand values."""
+import pytest
+from fastapi.testclient import TestClient
+
+from server.app import app
+from steeldesign import asce7tools as a7, diaphragm
+from steeldesign.common import DesignError
+
+client = TestClient(app)
+
+BOX = dict(Lx=60, Ly=40, Fx=100, Fy=100, elements=[
+    dict(name="S", x=30, y=0, angle=0, L=20), dict(name="N", x=30, y=40, angle=0, L=20),
+    dict(name="W", x=0, y=20, angle=90, L=30), dict(name="E", x=60, y=20, angle=90, L=10)])
+
+
+def test_diaphragm_hand():
+    r = diaphragm.analyze(BOX)
+    assert r["cr"] == pytest.approx([15.0, 20.0])
+    assert r["Jp"] == pytest.approx(30 * 15**2 + 10 * 45**2 + 2 * 20 * 20**2)
+    e = {x["name"]: x for x in r["elements"]}
+    # Y load, +5% of 60 ft: T = 100 x (15 + 3) = 1800; east wall 25 + 1800 x 10 x 45 / 43000
+    assert e["E"]["V"] == pytest.approx(25 + 1800 * 450 / 43000, rel=1e-6)
+    assert e["W"]["V"] == pytest.approx(75 - 1200 * 30 * 15 / 43000, rel=1e-6)
+    assert e["S"]["V"] == pytest.approx(50 + 100 * 2 * 20 * 20 / 43000, rel=1e-6)
+    # statics for every case
+    for i, c in enumerate(r["cases"]):
+        assert sum(x["by_case"][i] for x in r["elements"] if x["angle"] == 0) == pytest.approx(c["Px"], abs=0.01)
+        assert sum(x["by_case"][i] for x in r["elements"] if x["angle"] == 90) == pytest.approx(c["Py"], abs=0.01)
+    irr = {w["dir"]: w for w in r["irregularity"]}
+    assert irr["X"]["class"] == "none" and irr["Y"]["ratio"] > 1.4
+
+
+def test_diaphragm_symmetric_and_wall_stiffness():
+    m = dict(Lx=40, Ly=40, Fx=50, ecc_pct=0, elements=[
+        dict(type="wall", name="a", x=20, y=0, angle=0, L=10, H=10, t=8, E=1800),
+        dict(type="wall", name="b", x=20, y=40, angle=0, L=10, H=10, t=8, E=1800),
+        dict(type="wall", name="c", x=0, y=20, angle=90, L=10, H=10, t=8, E=1800),
+        dict(type="wall", name="d", x=40, y=20, angle=90, L=10, H=10, t=8, E=1800)])
+    r = diaphragm.analyze(m)
+    e = {x["name"]: x for x in r["elements"]}
+    assert e["a"]["V"] == pytest.approx(25) and e["c"]["V"] == pytest.approx(0, abs=1e-9)
+    I, A = 8 * 120**3 / 12, 8 * 120
+    k = 1 / (120**3 / (3 * 1800 * I) + 1.2 * 120 / (720 * A))
+    assert e["a"]["k"] == pytest.approx(k)
+    assert r["cases"][0]["ux"] == pytest.approx(50 / (2 * k))
+
+
+def test_diaphragm_unstable_and_orthogonal():
+    with pytest.raises(DesignError):
+        diaphragm.analyze(dict(Lx=40, Ly=40, Fx=10, elements=[dict(x=0, y=0, angle=0, L=10), dict(x=0, y=40, angle=0, L=10)]))
+    r = diaphragm.analyze({**BOX, "orthogonal": "100_30"})
+    assert len(r["cases"]) == 16
+    base = diaphragm.analyze(BOX)
+    for a, b in zip(r["elements"], base["elements"]):
+        assert a["V"] >= b["V"] - 1e-6
+
+
+def test_wall_anchorage():
+    r = a7.wall_anchorage(dict(SDS=1.0, wall_weight=90, wall_height=24, parapet=3, spacing=4, flexible=True, Lf=200))
+    assert r["Fp_plf"] == pytest.approx(0.4 * 2.0 * 90 * 15) and r["F_anchor"] == pytest.approx(4.32)
+    r = a7.wall_anchorage(dict(SDS=0.2, wall_weight=90, wall_height=24, flexible=False, z=12, h=24))
+    assert r["min_governs"] and r["Fp_plf"] == pytest.approx(0.2 * 90 * 12)
+
+
+def test_component_force():
+    r = a7.component(dict(SDS=1.0, Ip=1, Wp=2, z=30, h=30, CAR=1, Rpo=1.5))
+    assert r["Fp"] == pytest.approx(0.4 * 2 * 3.5 / 1.3 / 1.5)
+    r = a7.component(dict(SDS=1.0, Ip=1.5, Wp=1, z=0, h=30, CAR=1, Rpo=2.5))
+    assert r["governs"] == "minimum" and r["Fp"] == pytest.approx(0.45)
+    r = a7.component(dict(SDS=1.0, Wp=1, z=30, h=30, CAR=2.8, Rpo=1.0))
+    assert r["governs"] == "maximum" and r["Fp"] == pytest.approx(1.6)
+    r = a7.component(dict(SDS=1.0, Wp=1, z=30, h=30, Ta=1.0, R=8, omega0=3, Ie=1))
+    assert r["Hf"] == pytest.approx(1 + 1 + 0.84) and r["Rmu"] == pytest.approx((8.8 / 3) ** 0.5)
+
+
+def test_live_reduction():
+    r = a7.live_reduction(dict(rows=[
+        dict(Lo=50, AT=900, element="interior_column", floors=2), dict(Lo=50, AT=5000, element="interior_column", floors=1),
+        dict(Lo=50, AT=150, element="interior_beam"), dict(Lo=125, AT=900, element="interior_column", floors=2),
+        dict(Lo=100, AT=900, occupancy="assembly"), dict(kind="roof", AT=400, slope=6), dict(kind="roof", AT=800, slope=12)]))["rows"]
+    assert [round(x["L"], 2) for x in r] == [25.0, 25.0, 50.0, 100.0, 100.0, 14.4, 12.0]
+
+
+def test_endpoints():
+    for url, body in (("/api/loads/diaphragm", BOX), ("/api/loads/wall-anchorage", dict(SDS=1, wall_weight=80, wall_height=16)),
+                      ("/api/loads/component", dict(SDS=1, Wp=2, h=20, z=20)), ("/api/loads/live-reduction", dict(rows=[dict(Lo=50, AT=500)]))):
+        res = client.post(url, json=body)
+        assert res.status_code == 200, res.text
+    assert client.get("/api/loads/live-reduction/meta").json()["elements"]
+    assert client.post("/api/loads/diaphragm", json={}).status_code == 400

@@ -16,9 +16,10 @@ import basePlate from "./modules/baseplate.js";
 import bearingPlate from "./modules/bearingplate.js";
 import shapesBrowser from "./modules/shapes.js";
 import { seismic, wind } from "./modules/loads.js";
+import { diaphragm, wallAnchorage, componentFp, liveReduction } from "./modules/loads2.js";
 import calcPackage, { setRegistry } from "./modules/package.js";
 
-const MODULES = [seismic, wind, beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser, calcPackage];
+const MODULES = [seismic, wind, diaphragm, wallAnchorage, componentFp, liveReduction, beam, composite, vibration, lintel, column, tension, momentFrame, bracedFrame, shearTab, doubleAngle, momentBfp, boltGroup, weldGroup, basePlate, bearingPlate, shapesBrowser, calcPackage];
 setRegistry(MODULES);
 
 const theme = store.get("theme", "light");
