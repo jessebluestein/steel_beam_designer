@@ -44,11 +44,22 @@ document.documentElement.dataset.theme = theme;
 
 function build() {
   const side = h("nav", { class: "sidebar" });
+  const ORDER = ["Loads", "Members", "Frames", "Connections", "Concrete", "Walls", "Wood", "Foundations", "Earth retention", "Analysis"];
   const groups = {};
   for (const m of MODULES) (groups[m.group] = groups[m.group] || []).push(m);
-  for (const [g, ms] of Object.entries(groups)) {
+  const names = Object.keys(groups).sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+  const find = h("input", { class: "nav-find", type: "search", placeholder: "Find a calculation…", "aria-label": "Find a calculation", oninput: () => {
+    const q = find.value.trim().toLowerCase();
+    side.querySelectorAll(".nav-group").forEach(g => {
+      let any = false;
+      g.querySelectorAll(".nav-item").forEach(a => { const hit = !q || a.dataset.find.includes(q); a.style.display = hit ? "" : "none"; any = any || hit; });
+      g.style.display = any ? "" : "none";
+    });
+  } });
+  side.append(find);
+  for (const g of names) {
     side.append(h("div", { class: "nav-group" }, h("div", { class: "nav-label" }, g),
-      ms.map(m => h("a", { class: "nav-item", href: "#" + m.id, "data-id": m.id }, icon(m.icon), h("span", {}, m.title)))));
+      groups[g].map(m => h("a", { class: "nav-item", href: "#" + m.id, "data-id": m.id, "data-find": `${m.title} ${g} ${m.sub || ""}`.toLowerCase() }, icon(m.icon), h("span", {}, m.title)))));
   }
   const main = h("main", { class: "main" });
   const top = h("header", { class: "topbar" },
@@ -65,7 +76,7 @@ function build() {
 
   function route() {
     const id = (location.hash || "#beam").slice(1);
-    const m = MODULES.find(x => x.id === id) || MODULES[0];
+    const m = MODULES.find(x => x.id === id) || MODULES.find(x => x.id === "beam") || MODULES[0];
     side.querySelectorAll(".nav-item").forEach(a => a.classList.toggle("active", a.dataset.id === m.id));
     const actions = h("div", { class: "actions" });
     const head = h("div", { class: "page-head" }, h("div", {}, h("h1", {}, m.title), h("div", { class: "sub" }, m.sub || "")), actions);

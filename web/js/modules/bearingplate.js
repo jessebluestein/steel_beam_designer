@@ -25,7 +25,7 @@ function sketch(g) {
 export default simpleModule({
   id: "bearingplate", title: "Bearing plate", icon: "bearing", group: "Connections", endpoint: "/api/connections/bearing-plate",
   sub: "Beam end bearing on concrete or masonry with web yielding and crippling (Manual Part 14, J10)",
-  defaults: () => ({ name: "BRG-1", beam: "W18x50", Ru: 60, N: 6, B: 10, tp: 0.75, plate_grade: "A36", fc: 3, A2_ratio: 1, support: "concrete", at_end: true }),
+  defaults: () => ({ name: "BRG-1", beam: "W18x50", Ru: 60, N: 6, B: 10, tp: 1, plate_grade: "A36", fc: 3, A2_ratio: 1, support: "concrete", at_end: true }),
   inputs(s, ctx) {
     return [card("Beam & reaction", fields(s, [
       { key: "name", label: "Mark", type: "text" }, { key: "beam", label: "Beam", type: "shape", families: ["W", "M", "S", "HP", "C", "MC"] },

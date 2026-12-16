@@ -21,7 +21,7 @@ function defaults(kind) {
       story(14, "W14x48", "W21x50", "", { D: 1.2, L: 1.0 }, { W: 12, E: 0 }),
       story(13, "W14x48", "W18x40", "", { D: 1.0, S: 0.6 }, { W: 8, E: 0 }),
     ] : [
-      story(14, "W10x33", "W18x40", "HSS5-1/2x5-1/2x3/16", { D: 1.2, L: 1.0 }, { W: 20, E: 30 }, { D: 100, L: 80 }),
+      story(14, "W10x33", "W18x40", "HSS6x6x3/16", { D: 1.2, L: 1.0 }, { W: 20, E: 30 }, { D: 100, L: 80 }),
       story(13, "W10x33", "W16x31", "HSS4-1/2x4-1/2x3/16", { D: 1.0, S: 0.6 }, { W: 12, E: 20 }, { D: 80 }),
     ],
     settings: { base: moment ? "fixed" : "pinned", layout: "chevron", SDS: 1.0, rho: 1.3, Cd: moment ? 3 : 5, Ie: 1.0,

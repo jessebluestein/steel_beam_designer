@@ -39,7 +39,7 @@ export function planView(g) {
 export default simpleModule({
   id: "baseplate", title: "Base plate", icon: "base", group: "Connections", endpoint: "/api/connections/base-plate",
   sub: "Column base plates on concrete — axial, moment and uplift (AISC Design Guide 1, 3rd Ed.)",
-  defaults: () => ({ name: "BP-1", column: "W10x33", Pu: 150, Mu: 0, Vu: 0, Tu: 0, B: 14, N: 14, tp: 0.75, plate_grade: "A36", fc: 4, A2_B: 24, A2_N: 24,
+  defaults: () => ({ name: "BP-1", column: "W10x33", Pu: 150, Mu: 0, Vu: 0, Tu: 0, B: 14, N: 14, tp: 0.875, plate_grade: "A36", fc: 4, A2_B: 24, A2_N: 24,
     rod_dia: 0.75, rod_grade: "F1554 Gr. 36", n_rods: 4, rod_edge: 1.5 }),
   inputs(s, ctx) {
     const sizeIt = async () => { try { const r = await api("/api/connections/base-plate/size", s); Object.assign(s, { B: r.B, N: r.N, tp: r.tp }); toast(`Sized: PL ${r.tp_frac}" × ${r.B}" × ${r.N}"`); ctx.changed(true); } catch (e) { toast(e.message); } };

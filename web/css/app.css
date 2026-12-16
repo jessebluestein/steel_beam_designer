@@ -343,3 +343,7 @@ table.data tr.click:hover td { background: var(--panel-2); }
 .wide-rows table.rows { min-width: 620px; }
 .wide-rows table.rows td:first-child { min-width: 150px; }
 .wide-rows table.rows td:nth-child(2) input { min-width: 96px; }
+
+.nav-find { width: calc(100% - 4px); margin: 2px 2px 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
+.nav-find:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+@media (max-width: 980px) { .nav-find { display: none; } }
