@@ -1,8 +1,9 @@
 # Steel Designer
 
-Design steel beams, columns, frames, tension members and connections to **AISC 360-22 (LRFD)** with
-**ASCE 7-22** load combinations, in a fast web app with live diagrams and printable calc sheets.
-Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL) checked to the **NDS (ASD)**.
+A structural design suite in the browser: steel to **AISC 360-22 (LRFD)**, concrete to **ACI 318-19**,
+wood to the **NDS (ASD)** and **SDPWS**, masonry to **TMS 402**, loads to **ASCE 7-22**, plus foundations,
+retaining walls and analysis tools. Live diagrams, step-by-step calculations and printable calc sheets.
+Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL), and the beam page can switch to a wood beam design.
 
 | Module | What it checks |
 |---|---|
@@ -24,6 +25,53 @@ Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL) che
 | **Bearing plate** | Beam bearing on concrete or masonry (Manual Part 14) with J10 web checks. |
 | **Calc package** | Press **Package** in any module to snapshot a calc; the package page re-runs them all and prints one set with a cover sheet, index and overall pass/fail. |
 | **Shapes** | All 2,299 shapes in AISC Shapes Database v16.0. |
+
+### Loads (ASCE 7-22)
+
+| Module | What it does |
+|---|---|
+| **Load build-up** | Dead and live load assemblies from a library of common weights and Table 4.3-1 minimum live loads; sloped-roof conversion; line loads on members from tributary widths. |
+| **Seismic base shear** | Equivalent Lateral Force (12.8): Ta, Cs with its limits, vertical distribution, story shears, overturning, diaphragm forces Fpx, Seismic Design Category. |
+| **Wind loads** | Directional Procedure for the MWFRS (Ch. 26, 27): Kz, Ke, qz, wall and roof pressures with internal pressure, story forces, 27.1.5 minimum. |
+| **Wind C&C** | Components and cladding, Chapter 30 Part 1 (h ≤ 60 ft): wall and roof zones by effective wind area, zone width a. Steep-gable GCp tables are flagged for verification. |
+| **Snow loads** | Flat and sloped roof snow, minimum pm, unbalanced gable loads, leeward and windward drifts, parapet drifts, sliding snow, rain-on-snow. |
+| **Rigid diaphragm** | Story shear to walls and frames with inherent and accidental torsion; centre of rigidity; torsional irregularity ratio and Ax; 100% + 30% option. |
+| **Wall anchorage** | 12.11 out-of-plane wall force and anchorage force with ka for flexible diaphragms. |
+| **Component seismic force** | Chapter 13 Fp with Hf, Rμ, CAR, Rpo; vertical force; anchor tension and shear for a floor-mounted unit. |
+| **Live load reduction** | 4.7 floor and 4.8 roof live load reduction for a list of members. |
+
+### Concrete, masonry and wood
+
+| Module | What it checks |
+|---|---|
+| **Concrete beam** | ACI 318-19 multi-span beams: flexure by strain compatibility (rectangular and tee), φ by strain, minimum steel, one-way shear with the size effect and stirrups, bar spacing and crack control, deflection with Ie and long-term multipliers; suggests bar layouts. |
+| **Concrete column** | P-M-M interaction by strain compatibility with a true biaxial solver, rectangular and circular sections, nonsway moment magnification, detailing limits. |
+| **Rebar development** | Tension and compression development, Class A/B laps, hooks and headed bars for #3 to #18. |
+| **Concrete slender wall** | Tilt-up or cast-in-place panels out of plane by the 11.8 alternative method: P-delta moment, φMn with axial load, cracking, service deflection. |
+| **Masonry wall** | TMS 402 strength design of reinforced CMU walls out of plane with second-order moments, axial stress limits and service deflection. |
+| **Wood beam** | The beam page's wood mode: sawn, glulam, LVL and PSL with CD, CM, CF/CV, CL, shear, deflection with creep and bearing. |
+| **Wood column** | NDS columns: CP, combined bending and axial (3.9), eccentricity, built-up columns, sizing. |
+| **Wood shear wall** | SDPWS-2021 segmented shear walls: unit shear, aspect ratio factors, chords and holdowns, deflection and drift, anchor bolts, sizing. |
+
+### Foundations and earth retention
+
+| Module | What it checks |
+|---|---|
+| **Spread footing** | Soil bearing with biaxial eccentricity and partial contact, overturning, sliding, uplift, one-way and punching shear with unbalanced moment, flexure, development; sizing. |
+| **Wall footing** | Strip footings under concrete or masonry walls with the same checks. |
+| **Pole footing** | IBC 1807.3 embedment of poles, constrained and unconstrained. |
+| **Pile group** | Pile reactions under a rigid cap for axial load and biaxial moment, any layout. |
+| **Slab on grade load** | Westergaard interior, edge and corner stresses for a post or wheel load; punching and bearing. |
+| **Beam on elastic foundation** | Winkler springs with lift-off: soil pressure, moment, shear and settlement. |
+| **Retaining wall** | Cantilevered or restrained walls with concrete or CMU stems: overturning, sliding, bearing, stem, toe, heel and key design, seismic increment; sizing. |
+
+### Analysis and other steel tools
+
+| Module | What it does |
+|---|---|
+| **Beam torsion** | AISC Design Guide 9: warping and pure torsion stresses in W shapes combined with bending, and the angle of twist, for any torque pattern and end restraint. |
+| **General beam analysis** | Moments, shears, reactions and deflections for any material with a typed E and I. |
+| **Section properties** | Built-up sections from rolled shapes, plates and rounds: centroid, I, S, Z, principal axes. |
 
 Every module reports demand, capacity, DCR, governing load combination and the AISC equation
 number, and prints a letter-size calc sheet from the browser.
@@ -101,7 +149,7 @@ Frames: AISC 341 seismic detailing (SMF/IMF/SCBF requirements, capacity design, 
 brace forces) is not checked, live load is not patterned in frames, and panel zone deformation is not modeled.
 Wood: DF-L species and generic SCL values only; verify proprietary products against their evaluation reports.
 
-Not checked: torsion, ponding, continuous composite beams, slender-web girders (F5),
+Not checked in the steel beam module: ponding, continuous composite beams, slender-web girders (F5),
 single-angle principal-axis flexure for unbraced unequal-leg angles, concrete anchorage (ACI 318 Chapter 17), and support-side checks of
 connections. The engineer of record is responsible for the design.
 
@@ -120,6 +168,13 @@ steeldesign/          engine (pure Python + numpy)
   frame2d.py          plane frame solver with end releases and P-Δ / P-δ
   frames.py           moment and braced frames (Direct Analysis Method, drift)
   wood.py             wood beams per the NDS (ASD)
+  woodcolumn.py, woodshearwall.py             wood columns (NDS) and shear walls (SDPWS)
+  concretebeam.py, concretecolumn.py, rebardev.py   ACI 318-19
+  slenderwall.py, masonrywall.py              out-of-plane walls (ACI 318 11.8, TMS 402)
+  footing.py, polefooting.py, foundtools.py   footings, pole embedment, piles, slab on grade, elastic foundation
+  retainingwall.py    cantilevered and restrained retaining walls
+  seismic.py, wind.py, windcc.py, snow.py, diaphragm.py, asce7tools.py, loadgroups.py   ASCE 7-22 loads
+  torsion.py, genbeam.py, sectionprops.py     torsion (DG9), general beam analysis, section properties
   connections/        bolts, welds, shear tab, double angle, moment (BFP), base plate, bearing plate
   data/shapes.json    AISC Shapes Database v16.0
 server/app.py         FastAPI JSON API + static site
