@@ -331,3 +331,30 @@ def test_vibration_girder_lowers_frequency():
     a = vibration.analyze({"beam": "W18x35", "girder": None})
     b = vibration.analyze({"beam": "W18x35", "girder": "W24x55", "Lg": 30})
     assert b["fn"] < a["fn"]
+
+
+# ------------------------------------------------------------------ angle lintel (F10)
+def test_lintel_f10_braced_yielding():
+    from steeldesign import lintel, shapes
+    s = shapes.get("L4x4x3/8")
+    f = lintel.f10_flexure(s, 36, "long", braced=True)
+    S_toe = 4.32 / (4 - 1.13)
+    assert f["phiMn"] == pytest.approx(0.9 * 1.5 * 36 * S_toe, rel=1e-4)    # F10-1 governs (compact leg)
+
+
+def test_lintel_f10_leg_local_buckling_thin_leg():
+    from steeldesign import lintel, shapes
+    s = shapes.get("L6x6x5/16")         # b/t = 19.2 > 0.54 sqrt(E/Fy) = 15.3 for A36
+    f = lintel.f10_flexure(s, 36, "long", braced=True)
+    assert f["limit_state"] == "leg local buckling"
+
+
+def test_lintel_unbraced_less_than_braced_and_triangle_load():
+    from steeldesign import lintel
+    base = {"angle": "L4x4x3/8", "opening": 6, "wall_psf": 40, "wall_height": 8}
+    assert lintel.analyze(dict(base, braced=False))["phiMn"] < lintel.analyze(base)["phiMn"]
+    r = lintel.analyze(base)
+    L = 6 + 4 / 12
+    # arching: 45° triangle, peak 40 psf × L/2; M = w0 L²/12 (+ self weight)
+    M_D = 0.040 * L / 2 * L ** 2 / 12 + 0.0098 * L ** 2 / 8
+    assert r["arching"] and r["Mu"] == pytest.approx(1.4 * M_D, rel=1e-6)

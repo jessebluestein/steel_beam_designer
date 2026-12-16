@@ -8,6 +8,7 @@ Design steel beams, columns, tension members and connections to **AISC 360-22 (L
 | **Beam** | Continuous beams, cantilevers and fixed ends by finite elements; span-by-span pattern live load; flexure (F2–F9) with Cb from the moment diagram and bracing on either flange; shear (G2–G5); live and total deflection; web local yielding and crippling (J10); reactions by load type. W, HP, M, S, C, MC, WT, rectangular and round HSS, pipe; strong or weak axis. |
 | **Composite beam** | AISC 360-22 Chapter I: effective width, stud strength Qn with Rg/Rp by deck geometry (I8.2a), plastic stress distribution with the PNA in the slab, flange or web, construction stage, 25 % minimum composite, stud and deck detailing limits, camber, lower-bound deflection; sizes the lightest W and stud count. |
 | **Floor vibration** | AISC Design Guide 11 (2nd Ed.) walking excitation: beam, girder and combined natural frequency, effective panel weight, peak acceleration against the occupancy limit. |
+| **Angle lintel** | Single angle over a masonry opening: F10 yielding, lateral-torsional buckling and leg local buckling about the geometric axis, shear, 45° arching or full-height masonry load, TMS 402 L/600 ≤ 0.3 in deflection, bearing and seat width; sizes the lightest angle. |
 | **Column** | Flexural, torsional and flexural-torsional buckling (E3, E4), single angles (E5), slender elements (E7); biaxial bending; H1 interaction; B1 amplification (Appendix 8); P–M diagram and column curve. |
 | **Tension member** | Yielding and rupture (D2) with net area and Table D3.1 shear lag. |
 | **Shear tab** | Conventional single-plate connection (Manual Part 10): eccentric bolt group, bolt bearing and tearout, plate shear yielding/rupture, block shear, plate flexure, weld, beam web. |
@@ -70,7 +71,7 @@ Beam inputs also accept the project-file format used by the Steel Beam Designer 
 
 ## Validation
 
-`python -m pytest tests -q` runs the validation suite (42 cases), including:
+`python -m pytest tests -q` runs the validation suite (45 cases), including:
 
 | Case | Published | Steel Designer |
 |---|---|---|
@@ -92,7 +93,7 @@ five-beam example project (`examples/example-project.json`).
 ## Limitations
 
 Not checked: torsion, ponding, continuous composite beams, slender-web girders (F5),
-single-angle flexure (F10), concrete anchorage (ACI 318 Chapter 17), and support-side checks of
+single-angle principal-axis flexure for unbraced unequal-leg angles, concrete anchorage (ACI 318 Chapter 17), and support-side checks of
 connections. The engineer of record is responsible for the design.
 
 ## Project layout
@@ -106,6 +107,7 @@ steeldesign/          engine (pure Python + numpy)
   combos.py           ASCE 7-22 load combinations
   composite.py        composite beams (Ch. I)
   vibration.py        floor vibration (Design Guide 11)
+  lintel.py           single-angle lintels (F10)
   connections/        bolts, welds, shear tab, double angle, moment (BFP), base plate, bearing plate
   data/shapes.json    AISC Shapes Database v16.0
 server/app.py         FastAPI JSON API + static site
