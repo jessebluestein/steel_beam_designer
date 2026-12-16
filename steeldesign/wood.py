@@ -195,7 +195,23 @@ class Analysis:
         self.has_neg = None
 
     # ------------------------------------------------------------ per member
-    def check(self, mem: dict, wet=False, Ct=1.0, kcr=None) -> dict:
+    def _diagrams(self, M, V, target=240):
+        """ASD moment (kip-ft) and shear (kip) envelopes along the beam."""
+        ne = M.shape[1] // 2
+        step = max(1, ne // target)
+        idx = sorted(set(list(range(0, ne, step)) + [ne - 1]))
+        xi, xj = self.x[:-1], self.x[1:]
+        x, out = [], {"M_max": [], "M_min": [], "V_max": [], "V_min": []}
+        for e in idx:
+            for xv, col in ((xi[e], e), (xj[e], ne + e)):
+                x.append(round(float(xv), 4))
+                out["M_max"].append(round(float(M[:, col].max()) / 12000, 3))
+                out["M_min"].append(round(float(M[:, col].min()) / 12000, 3))
+                out["V_max"].append(round(float(V[:, col].max()) / 1000, 3))
+                out["V_min"].append(round(float(V[:, col].min()) / 1000, 3))
+        return {"x": x, **out}
+
+    def check(self, mem: dict, wet=False, Ct=1.0, kcr=None, diagrams=False) -> dict:
         b, d, ref, kind = mem["b"], mem["d"], mem["ref"], mem["kind"]
         st = self.m["settings"]
         if wet and kind in ("lvl", "psl"):
@@ -318,6 +334,8 @@ class Analysis:
             "props": {"A": A, "S": S, "I": I, "E": ref["E"], "Emin": ref["Emin"], "Fb": ref.get("Fb", ref.get("Fb_pos")),
                       "Fv": ref["Fv"], "Fc_perp": ref["Fc_perp"], "CF": CF, "Ep": Ep, "Emin_p": Emin_p},
             "governing": max(checks, key=lambda c: c["dcr"])["name"],
+            "length": self.m["length"],
+            "diagrams": self._diagrams(M, V) if diagrams else None,
         }
 
 
@@ -325,6 +343,45 @@ def _chk(name, demand, capacity, unit, ref):
     r = demand / capacity if capacity > 0 else 99.0
     return {"name": name, "demand": round(float(demand), 4), "capacity": round(float(capacity), 4), "unit": unit,
             "dcr": round(float(r), 4), "ok": bool(r <= 1.0 + 1e-9), "ref": ref, "note": ""}
+
+
+GRADES = {"sawn": SAWN, "timber": TIMBER, "glulam": GLULAM, "lvl": {"2.0E LVL": SCL["2.0E LVL"]}, "psl": {"2.2E PSL": SCL["2.2E PSL"]}}
+
+
+def member_from_spec(member: dict) -> dict:
+    """A catalog member by name, or a custom rectangular member {kind, grade, b, d, plies}."""
+    name = member.get("name")
+    if name and not member.get("custom"):
+        mem = next((c for c in catalog() if c["name"] == name), None)
+        if mem is None:
+            raise DesignError(f"Unknown wood member '{name}'.")
+        return mem
+    kind = member.get("kind") or "sawn"
+    if kind not in GRADES:
+        raise DesignError(f"Unknown wood product '{kind}'.")
+    grade = member.get("grade") or next(iter(GRADES[kind]))
+    if grade not in GRADES[kind]:
+        raise DesignError(f"Grade '{grade}' is not available for this product.")
+    try:
+        b, d = float(member.get("b")), float(member.get("d"))
+        plies = int(member.get("plies") or 1)
+    except (TypeError, ValueError):
+        raise DesignError("Custom wood member needs numeric width b and depth d (in).")
+    if not (0.75 <= b <= 24 and 1.5 <= d <= 72) or not 1 <= plies <= 6:
+        raise DesignError("Custom wood member: b 0.75–24 in, d 1.5–72 in, 1–6 plies.")
+    ref = GRADES[kind][grade]
+    bt = b * plies
+    if kind == "sawn":
+        nom = min(_CF_2_3, key=lambda n: abs(DRESSED.get(n, n - 0.75) - d))
+        CF = (_CF_4 if b >= 3.5 else _CF_2_3)[nom]
+    elif kind == "timber":
+        CF = (12 / d) ** (1 / 9) if d > 12 else 1.0
+    else:
+        CF = 1.0
+    mem = {"kind": kind, "name": f"{'(' + str(plies) + ') ' if plies > 1 else ''}{_frac(b)} × {_frac(d)} {grade}",
+           "b": bt, "d": d, "grade": grade, "ref": ref, "CF": CF, "plies": plies}
+    mem["plf"] = ref.get("pcf", DENSITY) * bt * d / 144
+    return mem
 
 
 def alternatives(model: dict, kinds=None, wet=False, max_depth=None, per_kind=2) -> dict:
@@ -351,11 +408,8 @@ def alternatives(model: dict, kinds=None, wet=False, max_depth=None, per_kind=2)
 def check_member(model: dict, member: dict, wet=False) -> dict:
     """Full check of one wood member (by catalog name, or custom b, d, grade, kind)."""
     an = Analysis(model)
-    name = member.get("name")
-    mem = next((c for c in catalog() if c["name"] == name), None) if name else None
-    if mem is None:
-        raise DesignError(f"Unknown wood member '{name}'.")
-    r = an.check(mem, wet=wet)
+    mem = member_from_spec(member)
+    r = an.check(mem, wet=wet, diagrams=True)
     r["notes"] = [
         "ASD: ASCE 7-22 Section 2.4 combinations; load duration factor CD from the shortest-duration load in each combination (NDS 2.3.2).",
         "Dry service, normal temperature (CM = Ct = 1.0) unless wet service is selected. Incising and flat-use factors are 1.0.",

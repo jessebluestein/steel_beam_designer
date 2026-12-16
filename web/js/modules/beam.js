@@ -44,6 +44,11 @@ export default {
     P.wood = { show: true, wet: false, kinds: ["sawn", "timber", "glulam", "lvl", "psl"], ...(P.wood || {}) };
     const save = () => store.set("beam-project", P);
     const B = () => P.beams[P.active];
+    let wres = null, woodCat = null;
+    const WOOD_DEF = { kind: "glulam", name: "", custom: false, grade: "DF-L No.2", b: 3.5, d: 11.25, plies: 1, wet: false };
+    const isWood = b => b.material === "wood";
+    const woodSpec = b => b.wood.custom ? { custom: true, kind: b.wood.kind, grade: b.wood.grade, b: b.wood.b, d: b.wood.d, plies: b.wood.plies } : { name: b.wood.name };
+    api("/api/wood/catalog").then(c => { woodCat = c; if (isWood(B())) drawInputs(); }).catch(() => {});
     for (const b of P.beams) { b.settings = { ...newBeam().settings, ...(b.settings || {}) }; b.family = b.family || famOf(b.shape); }
 
     const inputsEl = h("div", { class: "inputs" });
@@ -59,8 +64,11 @@ export default {
       h("button", { class: "btn sm", title: "Delete beam", onclick: () => { if (P.beams.length < 2) return toast("A project needs at least one beam."); if (!confirm(`Delete ${B().name}?`)) return; P.beams.splice(P.active, 1); P.active = Math.max(0, P.active - 1); changed(true); } }, icon("trash"))),
       h("button", { class: "btn sm", onclick: async () => { const t = await pickFile(); if (!t) return; try { const d = JSON.parse(t); if (!d.beams) throw 0; Object.assign(P, { project: d.project || {}, beams: d.beams, active: d.active || 0 }); for (const b of P.beams) { b.settings = { ...newBeam().settings, ...(b.settings || {}) }; b.family = b.family || famOf(b.shape); } changed(true); toast(`Opened ${P.beams.length} beams`); } catch { toast("Not a beam project file."); } } }, icon("open"), "Open"),
       h("button", { class: "btn sm", onclick: () => download(`${P.project.project || "Project"} - Steel Beam Design.json`, JSON.stringify(P, null, 1)) }, icon("save"), "Save"),
-      h("button", { class: "btn sm", title: "Add this beam to the calc package", onclick: () => { if (!res) return toast("Fix the inputs first."); addToPackage("beam", `Beam: ${B().name}`, { P: { project: P.project, settings: P.settings }, beam: B() }); } }, icon("plus"), "Package"),
-      h("button", { class: "btn sm primary", onclick: () => res && printBeam(P, B(), res) }, icon("print"), "Print calc"));
+      h("button", { class: "btn sm", title: "Add this beam to the calc package", onclick: () => {
+        const b = B();
+        if (isWood(b)) { if (!wres) return toast("Fix the inputs first."); return addToPackage("wood", `Wood beam: ${b.name} (${wres.name})`, { P: { project: P.project }, beam: clone(b), spec: woodSpec(b), wet: b.wood.wet }); }
+        if (!res) return toast("Fix the inputs first."); addToPackage("beam", `Beam: ${b.name}`, { P: { project: P.project, settings: P.settings }, beam: b }); } }, icon("plus"), "Package"),
+      h("button", { class: "btn sm primary", onclick: () => { if (isWood(B())) { wres && printWood(P, B(), wres); } else res && printBeam(P, B(), res); } }, icon("print"), "Print calc"));
 
     function changed(redraw) {
       save();
@@ -71,6 +79,22 @@ export default {
 
     async function run() {
       busy = true; resultsEl.classList.add("busy");
+      const b0 = B();
+      if (isWood(b0)) {
+        b0.wood = { ...WOOD_DEF, ...(b0.wood || {}) };
+        try {
+          if (!b0.wood.custom && !b0.wood.name) {      // first switch to wood: start from the lightest passing member
+            const alt = await api("/api/wood/alternatives", { model: b0, per_kind: 1 });
+            const pick = alt.options.slice().sort((x, y) => x.plf - y.plf)[0];
+            b0.wood.name = pick ? pick.name : "5-1/8 × 12 24F-V4 DF GLB"; b0.wood.kind = pick ? pick.kind : "glulam";
+            save(); drawInputs();
+          }
+          wres = await api("/api/wood/check", { model: b0, member: woodSpec(b0), wet: b0.wood.wet }); err = null;
+        } catch (e) { err = e.message; wres = null; }
+        busy = false; resultsEl.classList.remove("busy");
+        drawResults();
+        return;
+      }
       try { res = await api("/api/beam/analyze", { ...B(), project: P.project.project, firm: P.project.firm, engineer: P.project.engineer }); err = null; }
       catch (e) { err = e.message; }
       busy = false; resultsEl.classList.remove("busy");
@@ -145,19 +169,41 @@ export default {
     // ---------- inputs
     function drawInputs() {
       const b = B();
-      const onCh = (k) => { if (k === "name") drawSel(); if (k === "family") { b.shape = defaultShape(b.family); b.grade = GRADES[b.family][0]; drawInputs(); } if (k === "length") syncLength(b); changed(k === "length" || k === "bracing.top.mode" || k === "bracing.bottom.mode" || k === "settings.axis"); };
+      const onCh = (k) => { if (k === "name") drawSel();
+        if (k === "material") { opts = null; wres = null; res = null; }
+        if (k === "wood.kind") { const first = woodCat && woodCat.members.find(m => m.kind === b.wood.kind); b.wood.name = first ? first.name : ""; if (woodCat) b.wood.grade = woodCat.grades[b.wood.kind][0]; }
+        if (k === "wood.custom" && b.wood.custom && woodCat) {
+          const m = woodCat.members.find(x => x.name === b.wood.name);
+          if (m) Object.assign(b.wood, { b: m.b, d: m.d, plies: 1, grade: m.grade });
+          if (!woodCat.grades[b.wood.kind].includes(b.wood.grade)) b.wood.grade = woodCat.grades[b.wood.kind][0];
+        }
+        if (k === "material" || k.startsWith("wood.")) { changed(true); return; } if (k === "family") { b.shape = defaultShape(b.family); b.grade = GRADES[b.family][0]; drawInputs(); } if (k === "length") syncLength(b); changed(k === "length" || k === "bracing.top.mode" || k === "bracing.bottom.mode" || k === "settings.axis"); };
       const proj = card("Project", fields(P.project, [
         { key: "project", label: "Project", type: "text", cls: "full" },
         { key: "firm", label: "Firm", type: "text" }, { key: "engineer", label: "Engineer", type: "text" },
       ], () => save()), { collapsible: true, collapsed: !!P.project.project });
+      b.material = b.material || "steel";
+      b.wood = { ...WOOD_DEF, ...(b.wood || {}) };
+      const wd = isWood(b), st_ = () => !isWood(b);
+      const KINDS = [["sawn", "Sawn lumber"], ["timber", "Timber (B&S)"], ["glulam", "Glulam"], ["lvl", "LVL"], ["psl", "PSL"]];
+      const woodNames = s => { const l = woodCat ? woodCat.members.filter(m => m.kind === s.wood.kind).map(m => m.name) : []; return l.includes(s.wood.name) || !s.wood.name ? l : [s.wood.name, ...l]; };
       const member = card("Member", fields(b, [
         { key: "name", label: "Mark / description", type: "text", cls: "span2" },
         { key: "level", label: "Level", type: "text" },
-        { key: "family", label: "Shape type", type: "select", options: FAMILIES },
-        { key: "shape", label: "Shape", type: "shape", families: s => [s.family] },
-        { key: "grade", label: "Steel", type: "select", options: s => GRADES[s.family] || ["A992"] },
+        { key: "material", label: "Material", type: "seg", options: [["steel", "Steel"], ["wood", "Wood"]], cls: "full" },
+        { key: "family", label: "Shape type", type: "select", options: FAMILIES, show: st_ },
+        { key: "shape", label: "Shape", type: "shape", families: s => [s.family], show: st_ },
+        { key: "grade", label: "Steel", type: "select", options: s => GRADES[s.family] || ["A992"], show: st_ },
+        { key: "wood.kind", label: "Product", type: "select", options: KINDS, show: () => wd },
+        { key: "wood.name", label: "Member", type: "select", options: woodNames, cls: "span2", show: s => wd && !s.wood.custom },
+        { key: "wood.grade", label: "Grade", type: "select", options: s => (woodCat ? woodCat.grades[s.wood.kind] : [s.wood.grade]), show: s => wd && s.wood.custom },
+        { key: "wood.b", label: "Width b (one ply)", type: "num", unit: "in", show: s => wd && s.wood.custom },
+        { key: "wood.d", label: "Depth d", type: "num", unit: "in", show: s => wd && s.wood.custom },
+        { key: "wood.plies", label: "Plies", type: "num", show: s => wd && s.wood.custom },
         { key: "length", label: "Total length", type: "num", unit: "ft" },
-        { key: "settings.axis", label: "Bending axis", type: "seg", options: [["x", "Strong"], ["y", "Weak"]] },
+        { key: "settings.axis", label: "Bending axis", type: "seg", options: [["x", "Strong"], ["y", "Weak"]], show: st_ },
+        { key: "wood.custom", label: "Custom size", type: "check", show: () => wd },
+        { key: "wood.wet", label: "Wet service", type: "check", show: () => wd },
         { key: "self_weight", label: "Include self weight", type: "check", cls: "full" },
       ], onCh, 3), { right: [h("button", { class: "btn sm primary", onclick: optimize }, icon("bolt"), "Size it")] });
       const supports = card("Supports", rowTable(b.supports, [
@@ -225,6 +271,15 @@ export default {
     async function optimize() {
       const b = B();
       resultsEl.classList.add("busy");
+      if (isWood(b)) {
+        try {
+          const alt = await api("/api/wood/alternatives", { model: b, wet: b.wood.wet, per_kind: 4 });
+          opts = alt.options;
+          if (!opts.length) toast("No wood member in the catalog passes.");
+        } catch (e) { toast(e.message); }
+        resultsEl.classList.remove("busy"); drawResults(); resultsEl.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       try {
         opts = await api("/api/beam/design", { model: b, families: [b.family], count: 8 });
         if (!opts.length) toast("No shape in this family passes.");
@@ -238,6 +293,7 @@ export default {
     function drawResults() {
       const b = B();
       if (err) { resultsEl.replaceChildren(h("div", { class: "err" }, err), sketchCard(b, null)); return; }
+      if (isWood(b)) { drawWoodResults(b); return; }
       if (!res) { resultsEl.replaceChildren(h("div", { class: "help" }, "Calculating…")); return; }
       const r = res, c = r.checks, fx = r.flexure, sh = r.shear, dl = r.deflection;
       const maxd = Math.max(...Object.values(c).map(v => v.dcr));
@@ -270,6 +326,42 @@ export default {
             ...r.notes]),
             r.section.I_req_defl ? h("div", { class: "help", style: { marginTop: "8px" } }, `I required for deflection: ${f1(r.section.I_req_defl)} in⁴ (provided ${f1(r.section.I_used)} in⁴).`) : null))));
       resultsEl.replaceChildren(top);
+    }
+
+    function drawWoodResults(b) {
+      if (!wres) { resultsEl.replaceChildren(h("div", { class: "help" }, "Calculating…")); return; }
+      const w = wres, d = w.diagrams;
+      const optCard = opts ? card("Lightest passing wood members", opts.length ? h("div", { class: "opt-list" }, opts.map(o =>
+        h("div", { class: "opt wood", onclick: () => { b.wood.custom = false; b.wood.kind = o.kind; b.wood.name = o.name; opts = null; changed(true); } },
+          h("span", { class: "pill neutral" }, o.kind_label),
+          h("div", {}, h("b", {}, o.name), h("div", { class: "m" }, `${f1(o.plf)} plf · max DCR ${f2(o.max_ratio)} · ${o.governing}`)),
+          h("span", { class: "btn sm" }, "Use")))) : h("div", { class: "help" }, "No passing member found."),
+        { right: [h("button", { class: "btn sm ghost", onclick: () => { opts = null; drawResults(); } }, "Close")] }) : null;
+      const short = n => n.replace(/ \(.*$/, "");
+      resultsEl.replaceChildren(h("div", {},
+        banner(w.ok, `${w.name} · ${b.name}`, `${w.kind_label} · ${f1(b.length)} ft · NDS (ASD) · governed by ${short(w.governing).toLowerCase()}`, w.max_ratio),
+        optCard,
+        h("div", { class: "cols2" },
+          card("Demand / capacity", dcrBars(w.checks.map(c => [short(c.name), c.dcr]))),
+          card("Key results", h("div", { class: "stat-row" },
+            stat("M", w.bending ? f1(w.bending.M) : "–", w.bending ? `fb ${Math.round(w.bending.fb)} / F'b ${Math.round(w.bending.Fbp)} psi` : ""),
+            stat("V", f1(w.shear.V), `fv ${Math.round(w.shear.fv)} / F'v ${Math.round(w.shear.Fvp)} psi`),
+            stat("Δ live", w.defl_LL ? `${f2(w.defl_LL.defl)}"` : "–", w.defl_LL ? `limit ${f2(w.defl_LL.allow)}"` : ""),
+            stat("Δ total", w.defl_TL ? `${f2(w.defl_TL.defl)}"` : "–", w.defl_TL ? `limit ${f2(w.defl_TL.allow)}"` : "")))),
+        card("Loading diagram", beamSketch({ ...b, _label: w.name }, null)),
+        d ? card("Moment and shear envelopes (ASD)", h("div", {},
+          lineChart([{ x: d.x, y: d.M_max.map(v => Math.max(v, 0)), color: "#2563eb", fill: true, label: "M+" }, { x: d.x, y: d.M_min.map(v => Math.min(v, 0)), color: "#7c3aed", fill: true, label: "M−" }],
+            { invertY: true, xName: "x", xUnit: "ft", yUnit: "kip-ft", yDigits: 1, height: 190 }),
+          lineChart([{ x: d.x, y: d.V_max, color: "#0891b2", fill: true, label: "V max" }, { x: d.x, y: d.V_min, color: "#0d9488", fill: true, label: "V min" }],
+            { xName: "x", xUnit: "ft", yUnit: "kip", yDigits: 1, height: 160 }))) : null,
+        card("Checks", checksTable(w.checks)),
+        h("div", { class: "cols2" },
+          card(`Member · ${w.name}`, kv([["Section", `${fmt(w.b, 3)} × ${fmt(w.d, 3)} in, ${f1(w.plf)} plf`], ["A / S / I", `${f1(w.props.A)} in² / ${f1(w.props.S)} in³ / ${f1(w.props.I)} in⁴`],
+            ["Fb / Fv / Fc⊥", `${w.props.Fb} / ${w.props.Fv} / ${w.props.Fc_perp} psi`], ["E / Emin", `${fmt(w.props.E / 1e6, 2)} / ${fmt(w.props.Emin / 1e6, 3)} ×10⁶ psi`],
+            ["Bending factors", w.bending ? w.bending.factors : "–"], ["Unbraced length lu", w.bending ? (w.bending.lu ? `${f2(w.bending.lu)} ft` : "braced") : "–"],
+            ["Shear factors", w.shear.factors], ["Reactions (ASD max)", w.reactions_lb.map(r => `${fmt(r / 1000, 2)} k`).join(", ")],
+            ["Bearing length req'd", w.bearing_req.map(v => `${f2(v)} in`).join(", ")]])),
+          card("Notes & assumptions", notesList(w.notes)))));
     }
 
     function optionsCard(list, b) {
@@ -477,7 +569,7 @@ export function printWood(P, b, w) {
 }
 
 export async function woodPackageReports(state) {
-  const w = await api("/api/wood/check", { model: state.beam, member: { name: state.member }, wet: state.wet });
+  const w = await api("/api/wood/check", { model: state.beam, member: state.spec || { name: state.member }, wet: state.wet });
   return collect(() => printWood(state.P, state.beam, w));
 }
 

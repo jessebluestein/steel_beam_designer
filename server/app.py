@@ -154,6 +154,12 @@ def wood_alternatives(payload: dict = Body(...)):
                max_depth=payload.get("max_depth"), per_kind=int(payload.get("per_kind") or 2))
 
 
+@app.get("/api/wood/catalog")
+def wood_catalog():
+    return clean({"members": [{k: c[k] for k in ("name", "kind", "b", "d", "grade", "plf")} for c in wood.catalog()],
+                  "grades": {k: list(v) for k, v in wood.GRADES.items()}, "labels": wood.KIND_LABEL})
+
+
 @app.post("/api/wood/check")
 def wood_check(payload: dict = Body(...)):
     return run(wood.check_member, payload.get("model") or {}, payload.get("member") or {}, wet=bool(payload.get("wet")))

@@ -77,3 +77,16 @@ def test_frame_endpoints():
     assert j["members"] and j["drift"]["seismic"] and len(j["diagrams"]) == j["n_combos"]
     bad = client.post("/api/frame/analyze", json={**m, "bays": []})
     assert bad.status_code == 400
+
+
+def test_wood_catalog_and_custom_member():
+    cat = client.get("/api/wood/catalog").json()
+    assert len(cat["members"]) > 100 and "glulam" in cat["grades"]
+    m = {"length": 12, "dist": [{"type": "D", "x1": 0, "x2": 12, "w1": 0.1, "unit": "klf"},
+                                {"type": "L", "x1": 0, "x2": 12, "w1": 0.2, "unit": "klf"}]}
+    r = client.post("/api/wood/check", json={"model": m, "member": {"custom": True, "kind": "sawn", "grade": "DF-L No.1", "b": 1.5, "d": 11.25, "plies": 3}})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["b"] == 4.5 and j["diagrams"]["x"] and max(j["diagrams"]["M_max"]) > 5
+    bad = client.post("/api/wood/check", json={"model": m, "member": {"custom": True, "kind": "glulam", "grade": "DF-L No.1", "b": 3, "d": 12}})
+    assert bad.status_code == 400
