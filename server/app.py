@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, materials, shapes, tension  # noqa: E402
+from steeldesign import beam, column, composite, materials, shapes, tension  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, shear_tab,  # noqa: E402
@@ -122,6 +122,18 @@ def beam_design(payload: dict = Body(...)):
 @app.post("/api/column/analyze")
 def column_analyze(model: dict = Body(...)):
     return run(column.analyze, model)
+
+
+@app.post("/api/composite/analyze")
+def composite_analyze(model: dict = Body(...)):
+    return run(composite.analyze, model)
+
+
+@app.post("/api/composite/design")
+def composite_design(payload: dict = Body(...)):
+    model = payload.get("model") or payload
+    return run(composite.design, model, min_depth=payload.get("min_depth"),
+               max_depth=payload.get("max_depth"), count=int(payload.get("count") or 8))
 
 
 @app.post("/api/column/design")

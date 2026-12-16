@@ -104,6 +104,7 @@ export const today = () => { const d = new Date(); return `${d.getMonth() + 1}/$
 // Icons (stroke, 24x24)
 const P = {
   beam: "M3 8h18M3 16h18M7 8v8M17 8v8",
+  composite: "M3 5h18v4H3zM7 9v2M12 9v2M17 9v2M5 11h14M12 11v8M5 19h14",
   column: "M8 3h8M8 21h8M12 3v18M9 7h6M9 17h6",
   tension: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
   tab: "M4 4v16M4 8h8v8H4M9 10h0M9 14h0M14 6h6v12h-6",

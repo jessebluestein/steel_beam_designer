@@ -167,3 +167,47 @@ def test_tension_angle():
     r = tension.analyze({"shape": "L4x4x3/8", "length": 12, "loads": [{"type": "D", "P": 10}], "U": 0.8,
                          "holes": {"n": 1, "dia": 0.8125}})
     assert close(r["tension"]["phiPn_y"], 0.9 * 36 * 2.86, 0.002)
+
+
+# ---------------------------------------------------------------- composite beam
+def test_stud_strength_manual_table_3_21():
+    from steeldesign.composite import stud_strength
+    # 3/4 in stud, solid slab: 4 ksi NW 145 pcf -> 21.5 kip; 3 ksi LW 110 pcf -> 17.1 kip
+    assert stud_strength(0.75, 65, 4, 145, "none")["Qn"] == pytest.approx(21.5, abs=0.05)
+    assert stud_strength(0.75, 65, 3, 110, "none")["Qn"] == pytest.approx(17.1, abs=0.05)
+    # deck perpendicular, 1 stud per rib, weak position: Rg 1.0, Rp 0.6 -> 0.6*0.442*65 = 17.2
+    assert stud_strength(0.75, 65, 4, 145, "perpendicular", 1, "weak")["Qn"] == pytest.approx(17.2, abs=0.05)
+    # 2 per rib weak: 0.85*0.6*0.4418*65 = 14.6
+    assert stud_strength(0.75, 65, 4, 145, "perpendicular", 2, "weak")["Qn"] == pytest.approx(14.6, abs=0.05)
+
+
+def test_composite_full_plastic_pna_in_slab():
+    from steeldesign import shapes
+    from steeldesign.composite import plastic_moment
+    # W21x50, b = 90 in, tc = 7.5, hr = 3, f'c = 4: a = 735/(0.85*4*90) = 2.40, Y2 = 6.30
+    pm = plastic_moment(shapes.get("W21x50"), 50, 90, 7.5, 3, 4, 1e9)
+    assert pm["a"] == pytest.approx(2.402, abs=0.002)
+    assert 0.9 * pm["Mn"] / 12 == pytest.approx(735 * (20.8 / 2 + 6.299) * 0.9 / 12, rel=1e-4)
+
+
+def test_composite_partial_equilibrium_and_bounds():
+    from steeldesign import shapes
+    from steeldesign.composite import plastic_moment
+    s = shapes.get("W21x50")
+    prev = 0
+    for q in (150, 300, 450, 600, 735):
+        pm = plastic_moment(s, 50, 90, 7.5, 3, 4, q)
+        assert pm["Mn"] > prev           # moment grows with stud force
+        prev = pm["Mn"]
+    assert prev / 12 * 0.9 <= 920.6 + 0.1
+    # zero studs -> plastic moment of the steel alone
+    # (fillets are ignored in the plastic distribution, so ~2 % under Zx·Fy)
+    assert plastic_moment(s, 50, 90, 7.5, 3, 4, 0)["Mn"] == pytest.approx(50 * 110, rel=0.03)
+
+
+def test_composite_design_returns_working_beams():
+    from steeldesign import composite
+    opts = composite.design({}, count=3)
+    assert opts and all(o["max_dcr"] <= 1.0 for o in opts)
+    r = composite.analyze({"shape": opts[0]["shape"], "studs": {"n": opts[0]["studs"]}})
+    assert r["ok"]
