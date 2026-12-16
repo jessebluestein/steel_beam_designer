@@ -52,6 +52,8 @@ def pile_group(model):
             R = np.array([P])
         elif det < 1e-9 * max(Ix, Iy, 1e-9) ** 2:
             # piles in one line: only the moment along the line can be resisted
+            if min(Ix, Iy) > 1e-9 * max(Ix, Iy):
+                raise DesignError("The piles are in one inclined row: enter the layout with the row along X or Y.")
             if Iy > Ix:
                 if abs(Mx) > 1e-9:
                     raise DesignError(f"{nm}: the piles are in one row along X and cannot resist Mx.")
@@ -74,7 +76,7 @@ def pile_group(model):
         if V > worst["v"][0]:
             worst["v"] = (V, nm)
     R_all = np.array(R_all)
-    checks = [check("Pile compression", worst["c"][0], Qc, "rigid cap, elastic pile group", "kip", f"{worst['c'][1]}, pile {worst['c'][2]}")]
+    checks = [check("Pile compression", max(0.0, worst["c"][0]), Qc, "rigid cap, elastic pile group", "kip", f"{worst['c'][1]}, pile {worst['c'][2]}")]
     if worst["t"][0] < 0:
         checks.append(check("Pile tension", -worst["t"][0], Qt, "rigid cap, elastic pile group", "kip", f"{worst['t'][1]}, pile {worst['t'][2]}"))
     if worst["v"][0] > 0:
@@ -146,7 +148,7 @@ def slab_point_load(model):
     # punching (plain concrete, service load with the same safety factor) and bearing
     d = hs
     side = math.sqrt(A)
-    bo = 4 * (side + d / 2)
+    bo = 4 * (side + d)
     vpun = P / (bo * d)
     checks.append(check("Punching shear", vpun, 0.27 * MR, "ACI 360R (allowable 0.27 MR)", "psi", f"perimeter at h/2 from a {side:.1f} in square"))
     checks.append(check("Bearing on concrete", P / A, 0.6 * fc * 0.7, "allowable 4.2 f'c / 10, interior load", "psi", ""))
@@ -203,6 +205,9 @@ def boef(model):
         if np.array_equal(new, active):
             break
         active = new
+    else:
+        if tensionless:
+            raise DesignError("The lift-off iteration did not settle. Check the loads: the beam may be unstable on a tensionless foundation.")
     if tensionless and not active.any():
         raise DesignError("The loads lift the whole beam off the soil.")
     q = np.where(active, ks * v * 144, 0.0)                      # pci × in = psi → psf
@@ -210,9 +215,12 @@ def boef(model):
     Mx, Vx = np.zeros(nn), np.zeros(nn)
     for e in range(ne):
         f = ke @ u[2 * e:2 * e + 4]
-        if e == 0:
-            Vx[0], Mx[0] = f[0], -f[1]
-        Vx[e + 1], Mx[e + 1] = -f[2], f[3]
+        vi, mi, vj, mj = f[0], -f[1], -f[2], f[3]
+        if e == 0 or abs(vi) > abs(Vx[e]):
+            Vx[e] = vi
+        if e == 0 or abs(mi) > abs(Mx[e]):
+            Mx[e] = mi
+        Vx[e + 1], Mx[e + 1] = vj, mj
     x = np.linspace(0, L / 12, nn)
     qa = num(model.get("q_allow"), "Allowable soil pressure", 0, default=2000)
     checks = [check("Soil bearing pressure", float(q.max()), qa, "Winkler foundation", "psf", f"at x = {x[int(np.argmax(q))]:.2f} ft")]
@@ -221,6 +229,8 @@ def boef(model):
     notes = ["Beam on independent linear soil springs (Winkler model): pressure = subgrade modulus × settlement. Loads and pressures are at one load level (service for soil bearing).",
              f"Characteristic length 1/λ = {1 / lam / 12:.2f} ft (λ = [k b / 4EI]^¼). A beam longer than about π/λ = {math.pi / lam / 12:.1f} ft between loads behaves as flexible.",
              "Sagging moment is positive (tension at the bottom of the beam)."]
+    if lift > 0 and wself <= 0:
+        notes.append("Lift-off with no uniform load entered: include the beam's self weight in the uniform load for a realistic result.")
     if lift > 0:
         notes.append(f"{lift * 100:.0f}% of the beam length lifts off the soil; the soil carries no tension there.")
     return {"ok": all(c["ok"] for c in checks), "dcr": checks[0]["dcr"], "checks": checks, "q_max": float(q.max()), "q_min": float(q.min()),

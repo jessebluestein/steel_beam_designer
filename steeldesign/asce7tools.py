@@ -30,8 +30,8 @@ def wall_anchorage(model):
     st.add("Fp wall", fw, "psf", f"max(0.4 × {SDS:g} × {Ie:g} × {w:g}, 0.10 × {w:g})", "ASCE 7 12.11.1")
 
     st.head("Anchorage force")
-    trib = hw / 2 + hp
-    st.add("Tributary wall height", trib, "ft", f"{hw:g}/2 + {hp:g} parapet")
+    trib = (hw + hp) ** 2 / (2 * hw)
+    st.add("Tributary wall height", trib, "ft", f"({hw:g} + {hp:g})² / (2 × {hw:g}), roof reaction of the wall with its parapet")
     Wp = w * trib                      # plf
     st.add("Tributary wall weight Wp", Wp, "plf", f"{w:g} psf × {trib:g} ft")
     ka = min(2.0, 1.0 + Lf / 100) if flexible else 1.0
@@ -156,16 +156,17 @@ def _floor(row, i):
     occ = row.get("occupancy", "general")
     AI = k * AT
     why, L = "", Lo
+    basic = Lo * min(1.0, 0.25 + 15 / math.sqrt(AI)) if AI >= 400 else Lo      # 4.7.2 without its floor
     if occ == "assembly":
         why = "assembly use: no reduction (4.7.5)"
     elif occ == "garage":
         if floors >= 2:
-            L, why = 0.8 * Lo, "passenger garage, two or more floors: 20% (4.7.4)"
+            L, why = max(0.8 * Lo, basic), "passenger garage, two or more floors: 20%, not below the 4.7.2 value (4.7.4)"
         else:
             why = "passenger garage: no reduction (4.7.4)"
     elif Lo > 100:
         if floors >= 2:
-            L, why = 0.8 * Lo, "Lo > 100 psf, two or more floors: 20% (4.7.3)"
+            L, why = max(0.8 * Lo, basic), "Lo > 100 psf, two or more floors: 20%, not below the 4.7.2 value (4.7.3)"
         else:
             why = "Lo > 100 psf: no reduction (4.7.3)"
     elif AI < 400:
@@ -184,6 +185,9 @@ def _roof(row, i):
     Lo = num(row.get("Lo"), f"{nm}: Lo", 0, default=20)
     AT = num(row.get("AT"), f"{nm}: tributary area", 0)
     F = num(row.get("slope"), f"{nm}: roof slope", 0, default=0.25)     # inches of rise per foot
+    if abs(Lo - 20) > 1e-9:
+        return {"name": nm, "kind": "roof", "Lo": Lo, "AT": AT, "R1": 1.0, "R2": 1.0, "L": Lo, "factor": 1.0,
+                "basis": "Lo is not 20 psf: occupiable or special-purpose roof, reduce as a floor (4.8.3)", "load": Lo * AT / 1000}
     R1 = 1.0 if AT <= 200 else 0.6 if AT >= 600 else 1.2 - 0.001 * AT
     R2 = 1.0 if F <= 4 else 0.6 if F >= 12 else 1.2 - 0.05 * F
     Lr = Lo * R1 * R2

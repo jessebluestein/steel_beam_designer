@@ -141,10 +141,10 @@ def _component(c, i):
         k = scale[0] / A
         Ixy *= k
         A, Ix, Iy = scale
-    # rotate the second moments
-    Ixr = (Ix + Iy) / 2 + (Ix - Iy) / 2 * math.cos(2 * ang) - Ixy * math.sin(2 * ang)
-    Iyr = (Ix + Iy) / 2 - (Ix - Iy) / 2 * math.cos(2 * ang) + Ixy * math.sin(2 * ang)
-    Ixyr = (Ix - Iy) / 2 * math.sin(2 * ang) + Ixy * math.cos(2 * ang)
+    # second moments of the part after rotating the part itself counter-clockwise by ang
+    Ixr = (Ix + Iy) / 2 + (Ix - Iy) / 2 * math.cos(2 * ang) + Ixy * math.sin(2 * ang)
+    Iyr = (Ix + Iy) / 2 - (Ix - Iy) / 2 * math.cos(2 * ang) - Ixy * math.sin(2 * ang)
+    Ixyr = -(Ix - Iy) / 2 * math.sin(2 * ang) + Ixy * math.cos(2 * ang)
     X, Y = num(c.get("x"), f"Component {i + 1}: x", default=0), num(c.get("y"), f"Component {i + 1}: y", default=0)
     polys = [(sg, [(X + x * ca - y * sa, Y + x * sa + y * ca) for x, y in p]) for sg, p in polys]
     n = num(c.get("n"), f"Component {i + 1}: modular ratio", 0.001, 1000, default=1)

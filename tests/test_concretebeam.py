@@ -76,7 +76,7 @@ def test_deflection_uncracked_matches_elastic():
     # tiny load: Ie = Ig, live deflection = 5wL^4/(384 Ec Ig)
     m = {**BASE, "dist_loads": [dict(type="D", w1=0.01), dict(type="L", w1=0.05)], "self_weight": False}
     r = cb.analyze(m)
-    Ec = 150 ** 1.5 * 33 * math.sqrt(4000) / 1000
+    Ec = 57 * math.sqrt(4000)
     Ig = 12 * 20 ** 3 / 12
     assert r["deflection"]["Ec"] == pytest.approx(Ec)
     assert r["deflection"]["spans"][0]["d_live"] == pytest.approx(5 * (0.05 / 12) * 240 ** 4 / (384 * Ec * Ig), rel=1e-3)
@@ -90,3 +90,12 @@ def test_design_and_api():
     assert client.post("/api/concrete/beam", json=BASE).status_code == 200
     assert client.post("/api/concrete/beam/design", json=BASE).status_code == 200
     assert client.post("/api/concrete/beam", json={**BASE, "bot_size": "#99"}).status_code == 400
+
+
+def test_cantilever_shear_uses_top_steel():
+    def vc(bn, tn):
+        m = {**BASE, "length": 8, "supports": [dict(x=0, type="fixed")], "bot_n": bn, "top_n": tn, "top_size": "#8",
+             "stirrup_spacing": 0}
+        return cb.analyze(m)["shear"]["Vc"]
+    assert vc(6, 2) == pytest.approx(vc(3, 2))      # bottom bars are in compression there
+    assert vc(3, 4) > vc(3, 2) * 1.2

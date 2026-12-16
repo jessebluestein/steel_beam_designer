@@ -1,4 +1,6 @@
 """Rigid diaphragm, wall anchorage, component force and live load reduction against hand values."""
+import math
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -57,7 +59,7 @@ def test_diaphragm_unstable_and_orthogonal():
 
 def test_wall_anchorage():
     r = a7.wall_anchorage(dict(SDS=1.0, wall_weight=90, wall_height=24, parapet=3, spacing=4, flexible=True, Lf=200))
-    assert r["Fp_plf"] == pytest.approx(0.4 * 2.0 * 90 * 15) and r["F_anchor"] == pytest.approx(4.32)
+    assert r["Fp_plf"] == pytest.approx(0.4 * 2.0 * 90 * 27 ** 2 / 48) and r["F_anchor"] == pytest.approx(4.374)
     r = a7.wall_anchorage(dict(SDS=0.2, wall_weight=90, wall_height=24, flexible=False, z=12, h=24))
     assert r["min_governs"] and r["Fp_plf"] == pytest.approx(0.2 * 90 * 12)
 
@@ -194,3 +196,20 @@ def test_load_groups():
     with pytest.raises(DesignError):
         lg.analyze(dict(groups=[dict(name="A", items=[])], members=[dict(group="B", width=1)]))
     assert client.get("/api/loads/groups/library").json()["dead"]
+
+
+def test_audit_regressions():
+    from steeldesign import sectionprops as sp, wind
+    # plate rotated 30° counter-clockwise: Ixy = -(Ix - Iy)/2 · sin 60°
+    r = sp.analyze(dict(components=[dict(type="plate", b=1, h=10, angle=30)]))
+    Ix, Iy = 1000 / 12, 10 / 12
+    assert r["Ixy"] == pytest.approx(-(Ix - Iy) / 2 * math.sin(math.radians(60)))
+    assert r["Ix"] + r["Iy"] == pytest.approx(Ix + Iy)
+    # monoslope roof: the high-eave-windward case governs and exceeds a gable of the same pitch
+    b = dict(V=115, exposure="C", B=100, L=50, eave_height=20, roof_angle=20, ridge="normal")
+    mono, gable = (wind.analyze({**b, "roof": k})["base_shear"] for k in ("monoslope", "gable"))
+    assert mono > 2 * gable and mono == pytest.approx(89.56, rel=1e-3)
+    # heavy live load: 20% reduction, not below the 4.7.2 value; roofs other than 20 psf are not reduced by 4.8.2
+    rows = a7.live_reduction(dict(rows=[dict(Lo=125, AT=2000, element="interior_column", floors=2),
+                                        dict(kind="roof", Lo=30, AT=800, slope=4)]))["rows"]
+    assert rows[0]["L"] == pytest.approx(100) and rows[1]["L"] == pytest.approx(30)

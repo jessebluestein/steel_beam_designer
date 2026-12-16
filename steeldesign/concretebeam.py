@@ -169,6 +169,7 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
 
     f_ksi = fc / 1000
     sq = math.sqrt(fc) / 1000                 # √f'c in ksi
+    sq_v = min(sq, 0.1)                       # √f'c ≤ 100 psi for shear (22.5.3.1)
     checks, lims, notes = [], [], []
     stp = Steps()
     stp.head("Section")
@@ -216,33 +217,36 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
     Vm = np.where(mask[None, :], Vabs, 0.0) if mask.any() else Vabs
     iv = np.unravel_index(np.argmax(Vm), Vm.shape)
     Vu = float(Vm[iv])
-    rho_w = Asb / (bw * d)
+    # tension steel at the governing shear section: top steel where that combination's moment is hogging
+    hog = float(Mall[iv]) < -1e-6 and nt > 0
+    As_v, d = (Ast, dt_) if hog else (Asb, db_)
+    rho_w = As_v / (bw * d)
     Av_min_s = max(0.75 * math.sqrt(fc), 50.0) * bw / (fyt * 1000)       # Av/s, in²/in
     Av = legs * st_ab
     has_st = s_st > 0 and Av > 0
     meets_min = has_st and Av / s_st >= Av_min_s - 1e-12
-    Vc_cap = 5 * lam * sq * bw * d
+    Vc_cap = 5 * lam * sq_v * bw * d
     if meets_min:
-        Vc = min(Vc_cap, max(2 * lam * sq, 8 * lam * rho_w ** (1 / 3) * sq) * bw * d)
+        Vc = min(Vc_cap, max(2 * lam * sq_v, 8 * lam * rho_w ** (1 / 3) * sq_v) * bw * d)
         vc_txt = "max(2λ√f'c, 8λ ρw^⅓ √f'c) bw d"
     else:
         ls = min(1.0, math.sqrt(2 / (1 + d / 10)))
-        Vc = min(Vc_cap, 8 * ls * lam * rho_w ** (1 / 3) * sq * bw * d)
+        Vc = min(Vc_cap, 8 * ls * lam * rho_w ** (1 / 3) * sq_v * bw * d)
         vc_txt = f"8 λs λ ρw^⅓ √f'c bw d, λs = {ls:.2f} (Av < Av,min)"
     Vs = Av * fyt * d / s_st if has_st else 0.0
-    Vs_max = 8 * sq * bw * d
+    Vs_max = 8 * sq_v * bw * d
     phiv = 0.75
     stp.head("Shear")
     stp.add("Vu", Vu, "kip", f"{name(iv[0])} at x = {xe[iv[1]]:.2f} ft (d from the support or beyond)", "ACI 9.4.3.2")
-    stp.add("ρw", rho_w, "", f"{Asb:.2f} / ({bw:g} × {d:.2f})")
+    stp.add("ρw", rho_w, "", f"{As_v:.2f} / ({bw:g} × {d:.2f})" + (", top steel (hogging moment)" if hog else ""))
     stp.add("Vc", Vc, "kip", vc_txt, "ACI Table 22.5.5.1")
     if has_st:
         stp.add("Vs", Vs, "kip", f"{Av:.2f} × {fyt:g} × {d:.2f} / {s_st:g}", "ACI 22.5.8.5.3")
     stp.add("φVn", phiv * (Vc + min(Vs, Vs_max)), "kip", "0.75 (Vc + Vs)")
     checks.append(check("Shear", Vu, phiv * (Vc + min(Vs, Vs_max)), "ACI 318-19 22.5", "kip", f"{name(iv[0])} at {xe[iv[1]]:.2f} ft"))
     checks.append(check("Section size for shear", max(0.0, Vu / phiv - Vc), Vs_max, "ACI 22.5.1.2", "kip", "Vs ≤ 8√f'c bw d"))
-    need_min = Vu > phiv * lam * sq * bw * d            # 9.6.3.1: Vu > φ λ √f'c bw d
-    s_max = min(d / 2, 24.0) if max(0.0, Vu / phiv - Vc) <= 4 * sq * bw * d else min(d / 4, 12.0)
+    need_min = Vu > phiv * lam * sq_v * bw * d            # 9.6.3.1: Vu > φ λ √f'c bw d
+    s_max = min(d / 2, 24.0) if max(0.0, Vu / phiv - Vc) <= 4 * sq_v * bw * d else min(d / 4, 12.0)
     if need_min or has_st:
         if need_min and not has_st:
             lims.append(limit("Minimum shear reinforcement", 0.0, Av_min_s * 12, "ACI 9.6.3.1", "in²/ft", "min", "Vu > φλ√f'c bw d: stirrups required"))
@@ -253,11 +257,11 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
     # required stirrup spacing for the provided bar and legs
     s_req = None
     if Av > 0:
-        Vc_a = min(Vc_cap, max(2 * lam * sq, 8 * lam * rho_w ** (1 / 3) * sq) * bw * d)
+        Vc_a = min(Vc_cap, max(2 * lam * sq_v, 8 * lam * rho_w ** (1 / 3) * sq_v) * bw * d)
         vs_need = Vu / phiv - Vc_a
         s_req = min(s_max, Av / Av_min_s)
         if vs_need > 0:
-            s_req = min(s_req, Av * fyt * d / vs_need, min(d / 2, 24.0) if vs_need <= 4 * sq * bw * d else min(d / 4, 12.0))
+            s_req = min(s_req, Av * fyt * d / vs_need, min(d / 2, 24.0) if vs_need <= 4 * sq_v * bw * d else min(d / 4, 12.0))
         s_req = math.floor(s_req * 2) / 2 if s_req >= 1 else s_req
 
     # ---------------- detailing
@@ -275,7 +279,7 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
                 lims.append(limit(f"Crack control spacing, {tag}", sclr + dbar, smax, "ACI 24.3.2", "in", "max", "centre to centre, fs = 2/3 fy"))
 
     # ---------------- deflection
-    Ec = wc ** 1.5 * 33 * math.sqrt(fc) / 1000
+    Ec = 57 * math.sqrt(fc) if lam >= 1.0 else min(wc, 145.0) ** 1.5 * 33 * math.sqrt(fc) / 1000
     n_mod = ES / Ec
     fr = 7.5 * lam * sq
     Icr_p, _ = _icr(bf, hf, bw, Asb, db_, Ast, ct, n_mod)
@@ -300,9 +304,9 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
         cols = np.where((xe >= a - 1e-6) & (xe <= b + 1e-6))[0]
         Lsp = (b - a) * 12
 
-        def delta(fac):
+        def delta(fac, fac_ie=None):
             w = wvec(fac)
-            Msp = (w @ Mel)[cols]
+            Msp = (wvec(fac_ie or fac) @ Mel)[cols]
             dfl = (w @ fe.defl)[nodes]
             Mp, Mn_ = max(0.0, Msp.max()), max(0.0, -Msp.min())
             Iep = _ie(Mp, Mcr_p, sec["Ig"], Icr_p)
@@ -324,10 +328,10 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
         for t in transient or [None]:
             facs = {"D": 1.0, **({t: 1.0} if t else {})}
             dDL, IeDL = delta(facs)
-            dSus, _ = delta({"D": 1.0, **({t: sus_frac} if t else {})})
+            dSus, _ = delta({"D": 1.0, **({t: sus_frac} if t else {})}, facs)
             # immediate transient deflection = (D + L) − D, each with its own Ie
             dL = dDL - dD
-            lamD = xi / (1 + 50 * (Ast if not cant else Asb) / (bw * (db_ if not cant else dt_)))
+            lamD = xi / (1 + 50 * (Ast if not cant else Asb) / ((bf if not cant else bw) * (db_ if not cant else dt_)))
             # after attachment of nonstructural elements: long-term of sustained + immediate live
             dLT = lamD * dSus + dL
             vl, vt = float(np.abs(dL).max()), float(np.abs(dLT).max())
@@ -349,7 +353,7 @@ def analyze(model: dict, diagrams: bool = True) -> dict:
     checks.append(check("Long-term deflection", worst_t["d_long"], worst_t["long_limit"], "ACI 24.2.4, Table 24.2.2", "in",
                         f"span {worst_t['span']}, L/{stg['defl_limit_TL']:g}: λΔ × sustained + immediate live"))
     stp.head("Deflection")
-    stp.add("Ec", Ec, "ksi", f"{wc:g}^1.5 × 33 √f'c", "ACI 19.2.2.1")
+    stp.add("Ec", Ec, "ksi", "57,000 √f'c" if lam >= 1.0 else "wc^1.5 × 33 √f'c", "ACI 19.2.2.1")
     stp.add("Ig", sec["Ig"], "in⁴", "")
     stp.add("Mcr (bottom tension)", Mcr_p / 12, "k-ft", f"fr Ig / yt, fr = 7.5λ√f'c = {fr * 1000:.0f} psi", "ACI 24.2.3.5")
     stp.add("Icr (bottom tension)", Icr_p, "in⁴", f"n = {n_mod:.2f}")

@@ -117,7 +117,7 @@ def analyze(model: dict) -> dict:
     else:
         rise_other = 0.0
         h = he + rise / 2
-    if theta < 10:
+    if theta <= 10:
         h = he                                           # 26.2: eave height for θ ≤ 10°
     Ke = ke(elev)
     st = Steps()
@@ -185,8 +185,15 @@ def analyze(model: dict) -> dict:
             roof_h = max(p1 - pl, p2 - pl) * rise
             uplift = [(p1 + pl) / 2, (p2 + pl) / 2]
         else:
-            roof_h = max(p1, p2) * rise
-            uplift = [p1, p2]
+            # monoslope: envelope of wind toward the low eave and toward the high eave. The wall on the high
+            # side is taller than the eave by the rise; that strip is loaded as a wall in each direction.
+            st.add("Cp leeward roof", lw, "", expr="wind toward the high eave", ref="Fig. 27.3-1")
+            pl = surf("Roof as leeward slope (wind on the high wall)", qh, lw)
+            low_ww = (max(p1, p2) - p_lw) * rise
+            high_ww = (qh * Kd * G * 0.8 - pl) * rise
+            roof_h = max(low_ww, high_ww)
+            st.add("Roof and high-wall strip", roof_h, "lb/ft", expr=f"larger of low eave windward {low_ww:.0f} and high eave windward {high_ww:.0f}")
+            uplift = [p1, p2, pl]
     else:
         # θ < 10° or wind parallel to ridge: zones by distance from the windward edge
         area_f = 1.0
@@ -202,8 +209,8 @@ def analyze(model: dict) -> dict:
             p = surf(f"Roof, {a:.0f}–{b:.0f} ft from windward edge", qh, cp, "alternate Cp = −0.18 also applies")
             tot += p * (b - a)
         uplift = [tot / L]
-        if roof != "flat" and ridge == "normal" and theta > 0:      # low slope: small horizontal component
-            roof_h = 0.0
+        if roof == "monoslope" and ridge == "normal" and rise > 0:   # wall strip above the low eave
+            roof_h = (qh * Kd * G * 0.8 - p_lw) * rise
     # story forces from wall pressures
     st.head("Story forces")
     lv_z = [l["z"] for l in levels]
@@ -235,7 +242,7 @@ def analyze(model: dict) -> dict:
                 gable_end = (qh * Kd * G * 0.8 - p_lw) * area / 1000.0
                 f += gable_end
                 fmin += 16.0 * area / 1000.0
-            fmin += 8.0 * rise * B / 1000.0
+            fmin += (16.0 if roof == "monoslope" else 8.0) * rise * B / 1000.0
         rows.append({"name": l["name"], "z": l["z"], "trib_from": z0, "trib_to": z1, "F": f, "F_min": fmin, "F_design": max(f, fmin)})
     use_min = sum(r["F_min"] for r in rows) > sum(r["F"] for r in rows)
     for r in rows:
