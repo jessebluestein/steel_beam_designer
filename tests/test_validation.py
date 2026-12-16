@@ -211,3 +211,34 @@ def test_composite_design_returns_working_beams():
     assert opts and all(o["max_dcr"] <= 1.0 for o in opts)
     r = composite.analyze({"shape": opts[0]["shape"], "studs": {"n": opts[0]["studs"]}})
     assert r["ok"]
+
+
+# ------------------------------------------------- regressions from the formula audit
+def test_unequal_angle_e5_short_leg_connected():
+    from steeldesign.members import Member
+    # L6x4x1/2 A36, 8 ft, connected through the short leg: Lc/r = 72 + 0.75(96/1.91) + 4((6/4)^2 - 1)
+    r = Member("L6x4x1/2", "A36").compression(96, 96, 96, "short")
+    assert r["phiPn"] == pytest.approx(77.0, abs=0.3)
+
+
+def test_base_plate_thickness_continuous_with_tiny_moment():
+    from steeldesign.connections import base_plate as bp
+    base = dict(column="W10x33", Pu=150, N=20, B=14, tp=1.25)
+    t0 = bp.analyze(dict(base, Mu=0))["t_required"]
+    t1 = bp.analyze(dict(base, Mu=0.01))["t_required"]
+    assert t1 >= 0.95 * t0      # the n cantilever still governs with a negligible moment
+
+
+def test_tension_w_shape_holes_use_flange_thickness():
+    from steeldesign import tension
+    r = tension.analyze({"shape": "W12x40", "length": 10, "loads": [{"type": "D", "P": 50}],
+                         "holes": {"n": 4, "dia": 0.875}})
+    # An = 11.7 - 4 (15/16)(0.515) = 9.77 in^2
+    assert r["tension"]["An"] == pytest.approx(11.7 - 4 * 0.9375 * 0.515, abs=0.02)
+
+
+def test_masonry_bearing_uses_080_fm():
+    from steeldesign.connections import bearing_plate
+    r = bearing_plate.analyze({"beam": "W18x50", "Ru": 10, "N": 6, "B": 10, "tp": 0.75, "fc": 2, "support": "masonry"})
+    brg = next(c for c in r["checks"] if c["name"].startswith("Bearing on"))
+    assert brg["capacity"] == pytest.approx(0.60 * 0.80 * 2 * 60, rel=1e-6)

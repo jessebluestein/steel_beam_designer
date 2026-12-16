@@ -34,7 +34,9 @@ def analyze(model: dict) -> dict:
     An = model.get("An")
     holes = model.get("holes") or {}
     if An in (None, "") and holes and int(num(holes.get("n"), "holes", 0, 40, default=0)) > 0:
-        t = mem.s.get("tdes") or mem.s.get("t") or mem.s.get("tw")
+        # holes through the flanges of I-shapes and channels, the wall of HSS, the leg of angles
+        t = mem.s.get("tf") if mem.family in ("W", "M", "S", "HP", "C", "MC", "WT", "MT", "ST") \
+            else (mem.s.get("tdes") or mem.s.get("t") or mem.s.get("tw"))
         nh = int(num(holes.get("n"), "Holes in the net section", 0, 40))
         dia = num(holes.get("dia"), "Hole diameter", 0.25, 3, default=0.875) + 1 / 16   # B4.3b
         tt = num(holes.get("t"), "Thickness at holes", 0.05, 6, default=t)

@@ -107,11 +107,11 @@ def analyze(model: dict) -> dict:
             q = Pu / Y
             fp = q / B
             checks.append(check("Concrete bearing (Y = N − 2e)", fp, fpmax, ref="DG1 Section 3.3", unit="ksi"))
-            l = m
             if Y >= m:
                 treq = 1.5 * m * math.sqrt(fp / pl["Fy"])           # DG1 Eq. 3.3.14a
             else:
                 treq = 2.11 * math.sqrt(fp * Y * (m - Y / 2) / pl["Fy"])
+            treq = max(treq, 1.5 * n * math.sqrt(fp / pl["Fy"]))     # n-direction cantilever (DG1 3.3)
             steps.add("Bearing length Y", Y, "in")
             steps.add("fp", fp, "ksi")
             steps.add("t_req (bearing interface)", treq, "in", ref="DG1 Eq. 3.3.14")
@@ -131,12 +131,12 @@ def analyze(model: dict) -> dict:
                 T = qmax * Y - Pu                                       # DG1 Eq. 3.4.2
                 steps.add("Bearing length Y", Y, "in", ref="DG1 Eq. 3.4.3")
                 steps.add("Anchor rod tension T = qmax·Y − Pu", T, "kip", ref="DG1 Eq. 3.4.2")
-                checks.append(check("Concrete bearing (at fp,max)", Pu + T, qmax * N, ref="DG1 Section 3.4", unit="kip"))
             fp = fpmax
             if Y >= m:
                 treq = 1.5 * m * math.sqrt(fp / pl["Fy"])
             else:
                 treq = 2.11 * math.sqrt(fp * Y * (m - Y / 2) / pl["Fy"])
+            treq = max(treq, 1.5 * n * math.sqrt(fp / pl["Fy"]))     # n-direction cantilever (DG1 3.4)
             treq_list.append(("Plate thickness, bearing side", treq))
             x = f - d / 2 + (s.get("tf") or s.get("tdes") or 0.5) / 2
             if T > 0 and x > 0:

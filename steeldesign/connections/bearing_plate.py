@@ -34,10 +34,10 @@ def analyze(model: dict) -> dict:
     for c in web_local_checks(beam, Ru, N, at_end, "at bearing", 0.0):
         checks.append(check(c["name"].replace(", at bearing", ""), Ru, c["phiRn"], ref=f"{c['ref']} Eq. {c['eq']}", unit="kip"))
     A1 = B * N
-    phiPp = phi_c * 0.85 * fc * A1 * ratio
+    phiPp = phi_c * (0.85 if phi_c == 0.65 else 0.80) * fc * A1 * ratio   # TMS 402: 0.80 f'm
     steps.head("Bearing on support")
     steps.add("A1 = B·N", A1, "in²")
-    steps.add("φc Pp = φc·0.85f'c·A1·√(A2/A1)", phiPp, "kip",
+    steps.add("φc Pp = φc·0.85f'c·A1·√(A2/A1)" if phi_c == 0.65 else "φ Pp = 0.60·0.80f'm·A1·√(A2/A1)", phiPp, "kip",
               ref="AISC 360-22 J8" if phi_c == 0.65 else "TMS 402 (bearing, φ = 0.60)")
     checks.append(check("Bearing on " + (model.get("support") or "concrete"), Ru, phiPp, ref="AISC 360-22 J8", unit="kip"))
     k = s.get("kdes") or s.get("k")

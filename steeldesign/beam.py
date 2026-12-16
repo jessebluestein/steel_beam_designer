@@ -593,7 +593,8 @@ def _reactions(fe: _FE, Ws, Wa):
     return out
 
 
-def web_local_checks(mem: Member, Ru: float, lb: float, at_end: bool, label: str, x: float):
+def web_local_checks(mem: Member, Ru: float, lb: float, at_end: bool, label: str, x: float,
+                     crip_end: bool | None = None):
     """AISC 360-22 J10.2 web local yielding and J10.3 web local crippling for a
     compressive concentrated force Ru (kip) on the flange of an I-shape or channel."""
     s, Fy = mem.s, mem.Fy
@@ -606,8 +607,10 @@ def web_local_checks(mem: Member, Ru: float, lb: float, at_end: bool, label: str
     else:
         Rn_y = Fy * tw * (5 * k + lb)                                       # J10-2
         eq_y = "J10-2"
+    # J10.3: end equations apply when the force is within d/2 of the end
+    crip_end = at_end if crip_end is None else crip_end
     root = math.sqrt(E_STEEL * Fy * tf / tw)
-    if not at_end:
+    if not crip_end:
         Rn_c = 0.80 * tw ** 2 * (1 + 3 * (lb / d) * (tw / tf) ** 1.5) * root          # J10-4
         eq_c = "J10-4"
     elif lb / d <= 0.2:
@@ -637,7 +640,8 @@ def _web_checks(fe: _FE, Ws, labels, reactions):
         if Ru <= 0:
             continue
         at_end = r["x"] < d_ft or r["x"] > L - d_ft
-        out += web_local_checks(mem, Ru, st["bearing_support"], at_end, f"support at {r['x']:g} ft", r["x"])
+        crip = r["x"] < d_ft / 2 or r["x"] > L - d_ft / 2
+        out += web_local_checks(mem, Ru, st["bearing_support"], at_end, f"support at {r['x']:g} ft", r["x"], crip)
     # point loads (downward) grouped by location
     locs = sorted({round(p["x"], 6) for p in m["point_loads"]})
     sup_x = [s["x"] for s in m["supports"]]
@@ -655,7 +659,8 @@ def _web_checks(fe: _FE, Ws, labels, reactions):
         if best <= 0:
             continue
         at_end = xp < d_ft or xp > L - d_ft
-        out += web_local_checks(mem, best, st["bearing_point"], at_end, f"point load at {xp:g} ft", xp)
+        crip = xp < d_ft / 2 or xp > L - d_ft / 2
+        out += web_local_checks(mem, best, st["bearing_point"], at_end, f"point load at {xp:g} ft", xp, crip)
     return out
 
 

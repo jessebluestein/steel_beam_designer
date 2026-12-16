@@ -173,25 +173,35 @@ class Member:
         # flexural buckling, E3
         if f == "L" and angle_conn in ("long", "short"):
             # E5: angles connected through one leg
-            long_leg, short_leg = s["d"], s["b"]
+            long_leg, short_leg = max(s["d"], s["b"]), min(s["d"], s["b"])
             equal = abs(long_leg - short_leg) < 1e-6
+            # geometric-axis radii: the axis parallel to the long leg has the smaller r
+            r_par_long, r_par_short = min(s["rx"], s["ry"]), max(s["rx"], s["ry"])
             if angle_conn == "long" or equal:
-                ra = s["rx"] if s["d"] >= s["b"] else s["ry"]  # axis parallel to connected leg
+                ra = r_par_long                       # axis parallel to the connected leg
                 L_r = Lcx / ra
-                kl = 72 + 0.75 * L_r if L_r <= 80 else 32 + 1.25 * L_r      # E5-1 / E5-2
+                kl = 72 + 0.75 * L_r if L_r <= 80 else min(32 + 1.25 * L_r, 200.0)   # E5-1 / E5-2 (<= 200)
                 eq = "E5-1" if L_r <= 80 else "E5-2"
             else:
-                ra = s["ry"] if s["d"] >= s["b"] else s["rx"]
+                ra = r_par_short
                 L_r = Lcx / ra
-                kl = 72 + 0.75 * L_r if L_r <= 80 else 32 + 1.25 * L_r
-                kl += 4 * ((long_leg / short_leg) ** 2 - 1)
+                kl = 72 + 0.75 * L_r if L_r <= 80 else min(32 + 1.25 * L_r, 200.0)
+                kl += 4 * ((long_leg / short_leg) ** 2 - 1)                         # E5(b) increase
                 kl = max(kl, 0.95 * Lcx / s["rz"])
                 eq = "E5-1/E5-2 (b)"
-            kl = min(kl, 200.0) if L_r <= 200 else kl
             add_mode("E5 effective slenderness", math.pi ** 2 * E / kl ** 2, eq, kl)
         elif f == "L":
             kl = Lcx / s["rz"]
             add_mode("flexural (z-axis)", math.pi ** 2 * E / kl ** 2, "E3-4", kl)
+            if abs(s["d"] - s["b"]) < 1e-6 and Lcz and s.get("Iw") and s.get("ro") and s.get("H"):
+                # equal-leg angle: symmetric about the major principal axis w, so flexural-
+                # torsional buckling follows E4-3 with w in place of the symmetry axis
+                rw = math.sqrt(s["Iw"] / s["A"])
+                Few = math.pi ** 2 * E / (Lcz / rw) ** 2
+                Fez = (math.pi ** 2 * E * (s.get("Cw") or 0) / Lcz ** 2 + G * s["J"]) / (s["A"] * s["ro"] ** 2)
+                H = s["H"]
+                Fe = (Few + Fez) / (2 * H) * (1 - math.sqrt(max(0.0, 1 - 4 * Few * Fez * H / (Few + Fez) ** 2)))
+                add_mode("flexural-torsional", Fe, "E4-3")
         else:
             klx, kly = Lcx / self.rx, Lcy / self.ry
             add_mode("flexural (x-axis)", math.pi ** 2 * E / klx ** 2, "E3-4", klx)
