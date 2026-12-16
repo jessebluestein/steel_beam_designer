@@ -49,9 +49,14 @@ Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL), an
 | **Rebar development** | Tension and compression development, Class A/B laps, hooks and headed bars for #3 to #18. |
 | **Concrete slender wall** | Tilt-up or cast-in-place panels out of plane by the 11.8 alternative method: P-delta moment, φMn with axial load, cracking, service deflection. |
 | **Masonry wall** | TMS 402 strength design of reinforced CMU walls out of plane with second-order moments, axial stress limits and service deflection. |
+| **Masonry lintel** | TMS 402 reinforced CMU lintels: arching wall load, flexure, 1.3 Mcr, shear and stirrups, deflection. |
+| **Concrete shear wall** | ACI 318-19 in-plane walls: P-M interaction, shear with Chapter 18 amplification for special walls, boundary element triggers, shear friction. |
+| **Masonry shear wall** | TMS 402 in-plane strength design: flexure with axial load, shear, maximum reinforcement and prescriptive seismic detailing by wall type. |
 | **Wood beam** | The beam page's wood mode: sawn, glulam, LVL and PSL with CD, CM, CF/CV, CL, shear, deflection with creep and bearing. |
 | **Wood column** | NDS columns: CP, combined bending and axial (3.9), eccentricity, built-up columns, sizing. |
 | **Wood shear wall** | SDPWS-2021 segmented shear walls: unit shear, aspect ratio factors, chords and holdowns, deflection and drift, anchor bolts, sizing. |
+| **Flitch beam** | Steel plates bolted between wood plies: load sharing by stiffness, wood and plate checks, bolt pattern by NDS yield limits. |
+| **Wood ledger** | Ledgers bolted to concrete or masonry or lag screwed to studs for gravity and diaphragm shear. |
 
 ### Foundations and earth retention
 
@@ -71,6 +76,7 @@ Every steel beam also gets wood alternatives (sawn lumber, glulam, LVL, PSL), an
 |---|---|
 | **Beam torsion** | AISC Design Guide 9: warping and pure torsion stresses in W shapes combined with bending, and the angle of twist, for any torque pattern and end restraint. |
 | **General beam analysis** | Moments, shears, reactions and deflections for any material with a typed E and I. |
+| **2D frame & truss** | Free-form plane frames and trusses with end releases, truss and frame templates, second-order analysis, AISC member checks (LRFD or ASD), reactions and deflected shape. |
 | **Section properties** | Built-up sections from rolled shapes, plates and rounds: centroid, I, S, Z, principal axes. |
 
 Every module reports demand, capacity, DCR, governing load combination and the AISC equation
