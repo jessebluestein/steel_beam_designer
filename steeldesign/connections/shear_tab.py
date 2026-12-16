@@ -71,14 +71,30 @@ def beam_web_checks(beam, Ru, n, s, dh, Lev_b, Leh_b, cope_c, cope_dc, setback, 
             # local web buckling of a beam coped at the top flange (Manual Part 9, Cheng et al.)
             f = 2 * cope_c / d if cope_c / d <= 1.0 else 1 + cope_c / d
             k = 2.2 * (ho / cope_c) ** 1.65 if cope_c / ho <= 1.0 else 2.2 * ho / cope_c
-            Fcr = min(26210 * (tw / ho) ** 2 * f * k, beam.Fy)
+            Fcr_fk = min(26210 * (tw / ho) ** 2 * f * k, beam.Fy)
+            # later Manual editions: Fcr = Fy·Q with λ = ho√Fy / (10tw√(475 + 280(ho/c)²));
+            # the lower of the two is used
+            lam = ho * math.sqrt(beam.Fy) / (10 * tw * math.sqrt(475 + 280 * (ho / cope_c) ** 2))
+            Q = 1.0 if lam <= 0.7 else (1.34 - 0.486 * lam if lam <= 1.41 else 1.30 / lam ** 2)
+            Fcr = min(Fcr_fk, beam.Fy * Q)
+            # plastic modulus of the tee about its plastic neutral axis (for rupture)
+            half = A_t / 2
+            if bf_b * tf_b >= half:
+                yp = half / bf_b
+                Znet = bf_b * yp ** 2 / 2 + bf_b * (tf_b - yp) ** 2 / 2 + hw * tw * (tf_b - yp + hw / 2)
+            else:
+                yp = tf_b + (half - bf_b * tf_b) / tw
+                Znet = (bf_b * tf_b * (yp - tf_b / 2) + tw * (yp - tf_b) ** 2 / 2
+                        + tw * (ho - yp) ** 2 / 2)
             phiMn_c = 0.90 * Fcr * Snet
-            phiMn_r = 0.75 * beam.Fu * Snet
+            phiMn_r = 0.75 * beam.Fu * Znet
             steps.head("Coped beam flexure (Manual Part 9)")
             steps.add("Snet (tee at cope)", Snet, "in³")
             steps.add("e = c + setback", e_c, "in")
             steps.add("f, k", f"{f:.3f}, {k:.3f}")
-            steps.add("Fcr = 26,210(tw/ho)²·f·k ≤ Fy", Fcr, "ksi")
+            steps.add("Fcr (f–k) = 26,210(tw/ho)²·f·k ≤ Fy", Fcr_fk, "ksi")
+            steps.add("Fcr (Q) = Fy·Q, λ = " + f"{lam:.3f}", beam.Fy * Q, "ksi")
+            steps.add("Znet (tee, plastic)", Znet, "in³")
             steps.add("φMn = 0.90·Fcr·Snet", phiMn_c, "kip-in")
             checks.append(check("Coped web local buckling / yielding", Ru * e_c, phiMn_c,
                                 ref="Manual Part 9", unit="kip-in"))
@@ -170,8 +186,9 @@ def analyze(model: dict) -> dict:
     rb_pl_edge, _ = B.bearing_strength(db, tp, pl["Fu"], lc_edge)
     rb_pl_int, _ = B.bearing_strength(db, tp, pl["Fu"], lc_int)
     rb_web_int, _ = B.bearing_strength(db, tw, beam.Fu, lc_int)
-    if cope_dc > 0 and model.get("Lev_beam") not in (None, ""):
-        Lev_b = num(model.get("Lev_beam"), "Beam vertical edge distance", 0.5, 24)
+    if cope_dc > 0:
+        # top bolt tears out toward the cope edge (defaults to the plate edge distance)
+        Lev_b = num(model.get("Lev_beam"), "Beam vertical edge distance", 0.5, 24, default=Lev)
     else:
         Lev_b = None
     rb_web_top = B.bearing_strength(db, tw, beam.Fu, (Lev_b - dh / 2) if Lev_b else 99)[0]

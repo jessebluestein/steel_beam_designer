@@ -276,9 +276,25 @@ def test_double_angle_angle_limit_states():
     assert cap["Angle shear yielding"] == pytest.approx(2 * 0.6 * 36 * 11.5 * 0.313, rel=1e-4)
     # rupture 2(0.75)(0.6)(58)(11.5 - 4(13/16 + 1/16))(0.313)
     assert cap["Angle shear rupture"] == pytest.approx(2 * 0.75 * 0.6 * 58 * (11.5 - 4 * 0.875) * 0.313, rel=1e-4)
-    # bolt double shear 4 x 2 x 17.9
-    assert cap["Bolts at beam web: shear"] == pytest.approx(143.1, abs=0.2)
+    # per-bolt sums (J3.6/J3.11): support side 2(13.8 + 3·17.9), beam side 27.5 + 3·31.15
+    assert cap["Bolts at support (shear, bearing, tearout)"] == pytest.approx(134.9, abs=0.3)
+    assert cap["Bolts at beam web (shear, bearing, tearout)"] == pytest.approx(121.0, abs=0.3)
     assert r["ok"]
+
+
+def test_coped_beam_top_bolt_tearout_and_znet():
+    from steeldesign.connections import double_angle, shear_tab
+    base = {"beam": "W18x50", "Ru": 60, "n": 4, "s": 3, "db": 0.75, "angle": "L4x3-1/2x5/16", "Lev": 1.25}
+    unc = double_angle.analyze(base)
+    cop = double_angle.analyze(dict(base, cope_top=5, cope_depth=2))
+    k = "Bolts at beam web (shear, bearing, tearout)"
+    capof = lambda r: next(c["capacity"] for c in r["checks"] if c["name"] == k)
+    assert capof(cop) < capof(unc)          # top bolt tears out toward the cope
+    st = shear_tab.analyze({"beam": "W18x50", "Ru": 40, "n": 4, "s": 3, "db": 0.75, "tp": 0.375, "a": 3,
+                            "w": 0.25, "cope_top": 5, "cope_depth": 2})
+    rup = next(c for c in st["checks"] if c["name"] == "Coped section flexural rupture")
+    # tee W18x50 coped 2 in: Znet = 42.5 in³ (plastic), φMn = 0.75·65·Znet
+    assert rup["capacity"] == pytest.approx(0.75 * 65 * 42.46, rel=3e-3)
 
 
 def test_moment_bfp_hand_values():

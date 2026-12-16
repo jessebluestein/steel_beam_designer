@@ -99,35 +99,40 @@ def analyze(model: dict) -> dict:
     rv1 = B.shear_strength(db, grade, threads, planes=1)
     lc_e = Lev - dh / 2
     lc_i = s - dh
-    # angles (two plies, each ta, act together against the bolt)
-    Rang_b, e1, i1 = _sum_bearing(n, db, 2 * ta, agr["Fu"], lc_e, lc_i, 1e9)
-    if cope_dc > 0 and model.get("Lev_beam") not in (None, ""):
-        Lev_b = num(model.get("Lev_beam"), "Beam vertical edge distance", 0.5, 24)
-        Rweb, _, _ = _sum_bearing(n, db, tw, beam.Fu, Lev_b - dh / 2, lc_i, 1e9)
+    def br(tt, Fu, lc):
+        return B.bearing_strength(db, tt, Fu, lc)[0]
+
+    # beam-web side: per bolt, min of double shear, bearing/tearout on the two angles
+    # (2·ta) and on the beam web (J3.6, J3.11). The top bolt is at the angle edge, and
+    # at the cope edge of a coped beam.
+    if cope_dc > 0:
+        Lev_b = num(model.get("Lev_beam"), "Beam vertical edge distance", 0.5, 24, default=Lev)
+        web_top = br(tw, beam.Fu, Lev_b - dh / 2)
     else:
         Lev_b = Lev
-        Rweb = n * B.bearing_strength(db, tw, beam.Fu, lc_i)[0]
-    Rshear_b = n * rv2
-    phiRn_b = min(Rshear_b, Rang_b, Rweb)
+        web_top = br(tw, beam.Fu, lc_i)
+    web_int = br(tw, beam.Fu, lc_i)
+    ang2_top, ang2_int = br(2 * ta, agr["Fu"], lc_e), br(2 * ta, agr["Fu"], lc_i)
+    r_top_b = min(rv2, ang2_top, web_top)
+    r_int_b = min(rv2, ang2_int, web_int)
+    phiRn_b = r_top_b + (n - 1) * r_int_b
     steps.head("Bolts through the beam web (double shear)")
     steps.add("φrn shear, 2 planes", rv2, "kip/bolt", ref="Eq. J3-1")
-    steps.add("Σ bearing/tearout on angles (2·ta)", Rang_b, "kip", ref="Eq. J3-6")
-    steps.add("Σ bearing/tearout on beam web", Rweb, "kip", ref="Eq. J3-6")
-    checks.append(check("Bolts at beam web: shear", Ru, Rshear_b, ref="J3.7", unit="kip"))
-    checks.append(check("Bolts at beam web: bearing on angles", Ru, Rang_b, ref="J3.11", unit="kip"))
-    checks.append(check("Bolts at beam web: bearing on beam web", Ru, Rweb, ref="J3.11", unit="kip"))
+    steps.add("φrn bearing/tearout on angles (2·ta), top / interior", f"{ang2_top:.1f} / {ang2_int:.1f}", "kip", ref="Eq. J3-6")
+    steps.add("φrn bearing/tearout on beam web, top / interior", f"{web_top:.1f} / {web_int:.1f}", "kip", ref="Eq. J3-6")
+    steps.add("φRn = Σ min(shear, bearing) per bolt", phiRn_b, "kip", ref="J3.6, J3.11")
+    checks.append(check("Bolts at beam web (shear, bearing, tearout)", Ru, phiRn_b, ref="J3.6, J3.11", unit="kip"))
 
-    # ---- bolts to the support: 2n bolts single shear
-    Rshear_s = 2 * n * rv1
-    Rang_s = 2 * _sum_bearing(n, db, ta, agr["Fu"], lc_e, lc_i, 1e9)[0]
-    Rsup = 2 * n * B.bearing_strength(db, t_sup, Fu_sup, lc_i)[0]
+    # support side: 2n bolts in single shear; per bolt min of shear, angle (ta), support
+    sup = br(t_sup, Fu_sup, lc_i)
+    r_top_s = min(rv1, br(ta, agr["Fu"], lc_e), sup)
+    r_int_s = min(rv1, br(ta, agr["Fu"], lc_i), sup)
+    phiRn_s = 2 * (r_top_s + (n - 1) * r_int_s)
     steps.head("Bolts to the support (single shear)")
     steps.add("φrn shear, 1 plane", rv1, "kip/bolt", ref="Eq. J3-1")
-    steps.add("Σ bearing/tearout on both angles", Rang_s, "kip")
-    steps.add("Σ bearing on support", Rsup, "kip")
-    checks.append(check("Bolts at support: shear", Ru, Rshear_s, ref="J3.7", unit="kip"))
-    checks.append(check("Bolts at support: bearing on angles", Ru, Rang_s, ref="J3.11", unit="kip"))
-    checks.append(check("Bolts at support: bearing on support", Ru, Rsup, ref="J3.11", unit="kip"))
+    steps.add("φrn per bolt, top / interior", f"{r_top_s:.1f} / {r_int_s:.1f}", "kip")
+    steps.add("φRn = 2 Σ min(shear, bearing) per bolt", phiRn_s, "kip", ref="J3.6, J3.11")
+    checks.append(check("Bolts at support (shear, bearing, tearout)", Ru, phiRn_s, ref="J3.6, J3.11", unit="kip"))
 
     # ---- angles: shear yielding, rupture, block shear (2 angles)
     sy = 2 * 1.00 * 0.6 * agr["Fy"] * L * ta

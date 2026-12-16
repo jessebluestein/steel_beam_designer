@@ -17,7 +17,7 @@ model = {
   "slab": {"tc": 6.25, "hr": 3, "deck": "perpendicular", "fc": 3, "wc": 110, "deck_psf": 2},
   "sdl": 4, "live": 11,                                  # psf actually present (not design values)
   "beta": 0.03, "ao": 0.5,                               # damping ratio, tolerance limit (%g)
-  "Cj": 2.0, "Cg": 1.8, "floor_width": 90, "floor_length": 90,   # ft, extent for panel widths
+  "Cj": 2.0, "Cg": 1.6, "floor_width": 90, "floor_length": 90,   # ft, extent for panel widths
 }
 Units inside: kip, inch; frequencies in Hz.
 """
@@ -74,7 +74,7 @@ def analyze(model: dict) -> dict:
     beta = num(m.get("beta"), "Damping ratio", 0.005, 0.1, default=occ["beta"])
     ao = num(m.get("ao"), "Tolerance limit ao/g", 0.1, 10, default=occ["ao"])
     Cj = num(m.get("Cj"), "Cj", 1.0, 2.0, default=2.0)
-    Cg = num(m.get("Cg"), "Cg", 1.6, 1.8, default=1.8)
+    Cg = num(m.get("Cg"), "Cg", 1.6, 1.8, default=1.6)   # 1.6 beams to girder web, 1.8 joist seats
     fw = num(m.get("floor_width"), "Floor width (across beams)", 5, 1000, default=3 * Lj)
     fl = num(m.get("floor_length"), "Floor length (along beams)", 5, 1000, default=3 * Lj)
 

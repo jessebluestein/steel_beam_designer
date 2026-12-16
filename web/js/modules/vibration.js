@@ -38,7 +38,7 @@ export default simpleModule({
   sub: "Walking excitation of a composite floor bay (AISC Design Guide 11, 2nd Ed., Chapter 4)",
   defaults: () => ({ name: "Typ. bay", beam: "W18x35", Lj: 30, S: 10, girder: "W24x55", Lg: 30,
     slab: { tc: 6.25, hr: 3, deck: "perpendicular", fc: 4, wc: 110, deck_psf: 2 },
-    sdl: 4, live: 11, occupancy: "office", beta: 0.03, ao: 0.5, Cj: 2.0, Cg: 1.8, floor_width: 90, floor_length: 90 }),
+    sdl: 4, live: 11, occupancy: "office", beta: 0.03, ao: 0.5, Cj: 2.0, Cg: 1.6, floor_width: 90, floor_length: 90 }),
   inputs(s, ctx) {
     const on = (k) => {
       if (k === "occupancy") { [s.beta, s.ao] = DEF_OCC[s.occupancy]; return ctx.changed(true); }
@@ -67,7 +67,7 @@ export default simpleModule({
         { key: "beta", label: "Damping β", type: "num" },
         { key: "ao", label: "Limit ao/g", type: "num", unit: "%" },
         { key: "Cj", label: "Cj (2.0 interior, 1.0 edge)", type: "num" },
-        { key: "Cg", label: "Cg (1.8 / 1.6)", type: "num", help: "1.8 when beams frame into girder webs with clip angles or tabs; 1.6 for joist seats" },
+        { key: "Cg", label: "Cg (1.6 / 1.8)", type: "num", help: "1.6 when beams frame into the girder web (clip angles, shear tabs); 1.8 for joist seats on the girder flange" },
         { key: "floor_width", label: "Floor width ⟂ beams", type: "num", unit: "ft" },
         { key: "floor_length", label: "Floor length ∥ beams", type: "num", unit: "ft" },
       ], on, 3), { hint: "Loads actually present, not design loads" }),
