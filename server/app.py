@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam, sectionprops, footing, polefooting, genbeam, woodcolumn, woodshearwall, foundtools  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -179,6 +179,52 @@ def polefooting_analyze(model: dict = Body(...)):
 @app.post("/api/polefooting/design")
 def polefooting_design(payload: dict = Body(...)):
     return run(polefooting.design, payload.get("model") or payload)
+
+
+@app.post("/api/woodcolumn")
+def woodcolumn_analyze(model: dict = Body(...)):
+    return run(woodcolumn.analyze, model)
+
+
+@app.post("/api/woodcolumn/design")
+def woodcolumn_design(payload: dict = Body(...)):
+    return run(woodcolumn.design, payload.get("model") or payload, kinds=payload.get("kinds"),
+               max_d=payload.get("max_d"), max_b=payload.get("max_b"))
+
+
+@app.get("/api/woodcolumn/catalog")
+def woodcolumn_catalog():
+    return clean(woodcolumn.catalog_summary())
+
+
+@app.post("/api/woodshearwall")
+def woodshearwall_analyze(model: dict = Body(...)):
+    return run(woodshearwall.analyze, model)
+
+
+@app.post("/api/woodshearwall/design")
+def woodshearwall_design(payload: dict = Body(...)):
+    return run(woodshearwall.design, payload.get("model") or payload, count=int(payload.get("count") or 6))
+
+
+@app.get("/api/woodshearwall/options")
+def woodshearwall_options():
+    return clean(woodshearwall.options())
+
+
+@app.post("/api/foundation/pile-group")
+def foundation_pile_group(model: dict = Body(...)):
+    return run(foundtools.pile_group, model)
+
+
+@app.post("/api/foundation/slab-point-load")
+def foundation_slab(model: dict = Body(...)):
+    return run(foundtools.slab_point_load, model)
+
+
+@app.post("/api/foundation/elastic-beam")
+def foundation_boef(model: dict = Body(...)):
+    return run(foundtools.boef, model)
 
 
 @app.post("/api/general-beam")

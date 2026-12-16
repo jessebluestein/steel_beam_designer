@@ -125,3 +125,39 @@ def test_general_beam():
     assert r["defl"]["value"] == pytest.approx(2 * 120**3 / (3 * 29000 * 100), rel=1e-4)
     assert r["M_neg"]["value"] == pytest.approx(-20, rel=1e-4)
     assert client.post("/api/general-beam", json=dict(length=10, dist_loads=[dict(type="D", w1=1)])).status_code == 200
+
+
+def test_pile_group_slab_and_elastic_beam():
+    import math
+    from steeldesign import foundtools as f
+    r = f.pile_group(dict(nx=3, ny=2, sx=3, sy=3, cases=[dict(name="a", P=300, My=120, Mx=60)]))
+    # 50 ± 120 x 3 / 36 ± 60 x 1.5 / 13.5
+    assert r["piles"][5]["R_max"] == pytest.approx(50 + 10 + 60 * 1.5 / 13.5) and r["piles"][0]["R_max"] == pytest.approx(50 - 10 - 60 * 1.5 / 13.5)
+    assert sum(p["R_max"] for p in r["piles"]) == pytest.approx(300)
+    tri = f.pile_group(dict(layout="custom", piles=[dict(x=0, y=0), dict(x=4, y=0), dict(x=0, y=3)], cases=[dict(P=90, Mx=30, My=40)]))
+    R = [p["R_max"] for p in tri["piles"]]
+    assert sum(R) == pytest.approx(90)
+    assert sum(Ri * (p["y"] - tri["centroid"][1]) for Ri, p in zip(R, tri["piles"])) == pytest.approx(30)
+    assert sum(Ri * (p["x"] - tri["centroid"][0]) for Ri, p in zip(R, tri["piles"])) == pytest.approx(40)
+    with pytest.raises(DesignError):
+        f.pile_group(dict(nx=3, ny=1, cases=[dict(P=10, Mx=5)]))
+
+    s = f.slab_point_load(dict(P=10, h=6, fc=4000, k=150, bx=8, by=8))
+    Ec = 57000 * math.sqrt(4000)
+    l = (Ec * 216 / (12 * (1 - 0.15**2) * 150)) ** 0.25
+    a = math.sqrt(64 / math.pi)
+    assert s["l"] == pytest.approx(l)
+    assert s["stress"]["corner"] == pytest.approx(3 * 10000 / 36 * (1 - (a * math.sqrt(2) / l) ** 0.6))
+    assert s["stress"]["edge"] > s["stress"]["corner"] > s["stress"]["interior"]
+
+    E, I, bw, ks = 3605, 24 * 18**3 / 12, 24, 100
+    lam = (ks / 1000 * bw / (4 * E * I)) ** 0.25
+    b = f.boef(dict(length=200, width=24, depth=18, E=E, ks=ks, tensionless=False, loads=[dict(P=50, x=100)]))
+    assert b["M_max"] == pytest.approx(50 / (4 * lam) / 12, rel=0.01)          # Hetényi, infinite beam
+    assert b["defl_max"] == pytest.approx(50 * lam / (2 * ks / 1000 * bw), rel=0.002)
+    assert b["soil_resultant"] == pytest.approx(50, rel=1e-6)
+    u = f.boef(dict(length=20, width=24, depth=18, ks=100, w=0.45, loads=[]))
+    assert u["q_max"] == pytest.approx(225, rel=1e-3) and abs(u["M_max"]) < 0.05
+    for url, body in (("/api/foundation/pile-group", {}), ("/api/foundation/slab-point-load", dict(P=5)), ("/api/foundation/elastic-beam", dict(length=20, w=0.5)),
+                      ("/api/woodcolumn", {"P": {"D": 3000}}), ("/api/woodshearwall", {"V_wind": 3000})):
+        assert client.post(url, json=body).status_code == 200, url
