@@ -88,7 +88,7 @@ def from_project_beam(beam: dict, project: dict | None = None, date: str = "") -
         "project": project.get("project"), "firm": project.get("firm"), "engineer": project.get("engineer"),
         "shape": beam.get("shape", "W12x26"), "grade": beam.get("grade") or None, "Fy": beam.get("Fy"),
         "length": beam.get("length"), "self_weight": beam.get("self_weight", True),
-        "supports": beam.get("supports") or [], "dist_loads": dist, "point_loads": points,
+        "supports": beam.get("supports"), "dist_loads": dist, "point_loads": points,
         "bracing": beam.get("bracing"), "settings": {**DEFAULT_SETTINGS, **(beam.get("settings") or {})},
     }
 
