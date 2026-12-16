@@ -121,7 +121,7 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -.01em; }
 .rows td { padding: 0 3px; vertical-align: middle; }
 .rows input, .rows select { width: 100%; border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 6px; background: var(--panel); min-width: 0; font-size: 13px; }
 .rows input:focus, .rows select:focus { outline: none; border-color: var(--brand-2); }
-.rows .type-sel { font-weight: 600; }
+.rows .type-sel { font-weight: 600; min-width: 62px; }
 .rows .desc { min-width: 90px; }
 .row-tag { display: inline-block; width: 8px; height: 22px; border-radius: 3px; }
 .add-row { margin-top: 4px; }
