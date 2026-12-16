@@ -1,0 +1,8 @@
+# Legacy LaTeX report generator (steel_beam_analysis package)
+matplotlib
+numpy
+pint
+jinja2
+pdflatex
+pytexit
+sortedcontainers

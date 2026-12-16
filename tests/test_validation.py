@@ -1,0 +1,169 @@
+"""Validation against AISC Design Examples (v16), AISC Manual tables and closed-form beam solutions.
+
+Run: python -m pytest tests -q
+"""
+import math
+
+import pytest
+
+from steeldesign import beam, column, tension
+from steeldesign.connections import base_plate, bearing_plate, bolts, shear_tab, welds
+from steeldesign.members import Member
+
+
+def close(a, b, rel=0.005):
+    return abs(a - b) <= rel * abs(b)
+
+
+# ------------------------------------------------------------------ flexure (Chapter F)
+def test_w18x50_braced_phiMp():          # AISC Example F.1-1A
+    assert close(Member("W18x50").flexure()["phiMn"] / 12, 378.8)
+
+
+def test_w18x50_Lp_Lr():                 # AISC Example F.1-2B
+    p = Member("W18x50").ltb_params()
+    assert close(p["Lp"] / 12, 5.83, 0.003) and close(p["Lr"] / 12, 16.9, 0.005)
+
+
+def test_w18x50_ltb_cb1():               # AISC Example F.1-2A
+    assert close(Member("W18x50").flexure(Lb=11.67 * 12, Cb=1.0)["phiMn"] / 12, 302.0, 0.003)
+
+
+def test_w21x48_flb():                   # AISC Example F.3A
+    r = Member("W21x48").flexure()
+    assert r["eq"] == "F3-1" and close(r["phiMn"] / 12, 397.7, 0.002)
+
+
+def test_w18x50_shear():                 # AISC Manual Table 3-2
+    assert close(Member("W18x50").shear()["phiVn"], 192, 0.005)
+
+
+def test_w40x215_shear_nominal():
+    r = Member("W40x215").shear()
+    assert close(r["Aw"], 25.35, 0.002) and close(r["Vn"], 760.5, 0.002)
+
+
+# ------------------------------------------------------------------ compression (Chapter E)
+def test_w14x132_30ft():                 # AISC Manual Table 4-1a: 892 kip
+    assert close(Member("W14x132").compression(360, 360)["phiPn"], 892, 0.003)
+
+
+def test_w14x90_15ft():                  # AISC Manual Table 4-1a: 1000 kip
+    assert close(Member("W14x90").compression(180, 180)["phiPn"], 1000, 0.005)
+
+
+def test_hss_slender_wall_reduces_area():
+    c = Member("HSS12x12x1/4").compression(120, 120)
+    assert c["slender"] and c["Ae"] < Member("HSS12x12x1/4").A
+
+
+# ------------------------------------------------------------------ combined (Chapter H)
+def test_h1a_beam_column():              # AISC Example H.1A, W14x99: 0.928
+    r = column.analyze({"shape": "W14x99", "height": 14, "settings": {"second_order": "none"},
+                        "loads": [{"type": "D", "P": 400 / 1.4, "Mx_top": 250 / 1.4, "Mx_bot": 250 / 1.4,
+                                   "My_top": 80 / 1.4, "My_bot": 80 / 1.4}]})
+    assert close(r["gov"]["dcr"], 0.928, 0.01)
+
+
+def test_b1_reverse_curvature_is_one():
+    r = column.analyze({"shape": "W10x33", "height": 12,
+                        "loads": [{"type": "D", "P": 50, "Mx_top": 20, "Mx_bot": -20}]})
+    assert r["gov"]["B1x"] == 1.0
+
+
+# ------------------------------------------------------------------ beam analysis
+def simple(L=20, w=1.0, shape="W16x31", **kw):
+    return {"shape": shape, "length": L, "self_weight": False,
+            "supports": [{"x": 0, "type": "pin"}, {"x": L, "type": "pin"}],
+            "dist_loads": [{"type": "D", "x1": 0, "x2": L, "w1": w}], **kw}
+
+
+def test_simple_span_uniform():
+    r = beam.analyze(simple())
+    assert close(r["flexure"]["Mu"], 1.4 * 1.0 * 20 ** 2 / 8, 0.001)
+    d = r["deflection"]["TL"]["governing"]["defl"]
+    assert close(d, 5 * (1 / 12) * 240 ** 4 / (384 * 29000 * 375), 0.002)
+
+
+def test_cantilever_tip():
+    m = {"shape": "W12x26", "length": 8, "self_weight": False, "supports": [{"x": 0, "type": "fixed"}],
+         "point_loads": [{"type": "D", "x": 8, "P": 2}]}
+    r = beam.analyze(m)
+    assert close(abs(r["flexure"]["Mu"]), 1.4 * 2 * 8, 0.001)
+    assert close(r["deflection"]["TL"]["governing"]["defl"], 2 * 96 ** 3 / (3 * 29000 * 204), 0.003)
+
+
+def test_two_span_middle_support_moment():
+    m = {"shape": "W12x26", "length": 40, "self_weight": False,
+         "supports": [{"x": 0, "type": "pin"}, {"x": 20, "type": "pin"}, {"x": 40, "type": "pin"}],
+         "dist_loads": [{"type": "D", "x1": 0, "x2": 40, "w1": 1.0}]}
+    r = beam.analyze(m)
+    mid = [x for x in r["reactions"] if abs(x["x"] - 20) < 1e-6][0]
+    assert close(mid["by_type"]["D"], 1.25 * 20, 0.002)
+
+
+def test_project_file_roundtrip():
+    import json
+    from pathlib import Path
+    proj = json.loads((Path(__file__).parents[1] / "examples" / "example-project.json").read_text())
+    for b in proj["beams"]:
+        r = beam.analyze(beam.from_project_beam(b, proj["project"]))
+        assert r["checks"]["flexure"]["dcr"] > 0
+
+
+def test_hss_beam_runs():
+    r = beam.analyze(simple(shape="HSS8x4x1/4", L=12, w=0.3))
+    assert r["section"]["family"] == "HSS" and r["checks"]["flexure"]["dcr"] > 0
+
+
+def test_design_returns_lightest_first():
+    opts = beam.design(simple(L=24, w=1.2), count=3)
+    assert opts and opts[0]["W"] <= opts[-1]["W"]
+
+
+# ------------------------------------------------------------------ connections
+@pytest.mark.parametrize("n,ex,C", [(2, 2, 1.18), (3, 3, 1.75)])
+def test_bolt_group_C(n, ex, C):         # AISC Manual Table 7-6, one column, s = 3 in.
+    assert abs(bolts.bolt_group_C(bolts.grid(n, 1, 3), ex)[0] - C) < 0.015
+
+
+def test_bolt_group_concentric():
+    assert bolts.bolt_group_C(bolts.grid(4, 2), 0)[0] == 8
+
+
+def test_weld_two_lines_concentric():    # AISC Manual Table 8-4, k = 0, a = 0: C = 3.71
+    Rn, _ = welds.weld_group_strength(welds.weld_lines("two_vertical", 4, 10), 0, 0, 1 / 16)
+    assert close(Rn / 10, 3.71, 0.003)
+
+
+def test_weld_transverse_increase():
+    Rn, _ = welds.weld_group_strength(welds.weld_lines("two_horizontal", 5, 4), 0, 0, 1 / 16)
+    assert close(Rn / 10, 1.5 * 1.856, 0.01)
+
+
+def test_bolt_strengths():               # 3/4 in. Group A-N: 17.9 kip; Group B-X: 27.8 kip (Table 7-1)
+    assert close(bolts.shear_strength(0.75, "A325", "N"), 17.9, 0.003)
+    assert close(bolts.shear_strength(0.75, "A490", "X"), 27.8, 0.003)
+
+
+def test_shear_tab_runs():
+    r = shear_tab.analyze({"beam": "W16x50", "Ru": 49.6, "n": 4, "tp": 0.375, "w": 0.3125})
+    assert r["ok"]
+
+
+def test_base_plate_axial():
+    r = base_plate.analyze({"column": "W12x96", "Pu": 682, "B": 22, "N": 22, "tp": 1.5, "fc": 4, "A2_B": 24, "A2_N": 24})
+    m = (22 - 0.95 * 12.7) / 2
+    n = (22 - 0.8 * 12.2) / 2
+    assert close(r["geometry"]["m"], m, 0.01) and close(r["geometry"]["n"], n, 0.01)
+
+
+def test_bearing_plate():
+    r = bearing_plate.analyze({"beam": "W18x50", "Ru": 60, "N": 6, "B": 10, "tp": 1.125, "fc": 3})
+    assert r["ok"]
+
+
+def test_tension_angle():
+    r = tension.analyze({"shape": "L4x4x3/8", "length": 12, "loads": [{"type": "D", "P": 10}], "U": 0.8,
+                         "holes": {"n": 1, "dia": 0.8125}})
+    assert close(r["tension"]["phiPn_y"], 0.9 * 36 * 2.86, 0.002)
