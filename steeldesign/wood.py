@@ -138,8 +138,13 @@ class Analysis:
         m0 = dict(m, self_weight=False)
         self.m = m
         self.fe = steel_beam._FE(m0, _Proxy(0.0))
-        ms = dict(m, self_weight=True, dist_loads=[], point_loads=[])
+        # same load positions (zero magnitude) so both meshes have identical nodes
+        ms = dict(m, self_weight=True,
+                  dist_loads=[dict(d, w1=0.0, w2=0.0) for d in m["dist_loads"]],
+                  point_loads=[dict(p, P=0.0, M=0.0) for p in m["point_loads"]])
         self.fe_sw = steel_beam._FE(ms, _Proxy(1000.0))           # 1 klf dead
+        if not np.allclose(self.fe.x, self.fe_sw.x):
+            raise DesignError("Internal error: self-weight mesh does not match the load mesh.")
         self.sw_on = bool(m["self_weight"])
         present = set(self.fe.types_present) | ({"D"} if self.sw_on else set())
         if not present:
@@ -182,7 +187,11 @@ class Analysis:
         self.lu = {}
         for fl in ("top", "bottom"):
             pts = steel_beam._brace_points(m, fl)
-            self.lu[fl] = 0.0 if pts is None else max(b - a for a, b in zip(pts, pts[1:]))
+            if pts is None:
+                self.lu[fl] = 0.0
+            else:   # free ends of cantilevers are unbraced: include both beam ends
+                pts = steel_beam._unique_sorted([0.0, m["length"]] + list(pts))
+                self.lu[fl] = max(b - a for a, b in zip(pts, pts[1:]))
         self.has_neg = None
 
     # ------------------------------------------------------------ per member
@@ -199,7 +208,9 @@ class Analysis:
         Mneg = np.maximum(-M.min(axis=1), 0)
         Vmax = np.abs(V).max(axis=1)
         # adjustment factors
-        if kind == "sawn" or kind == "timber":
+        if kind == "timber":      # NDS Supplement Table 4D wet service factors
+            CM = {"Fb": 1.0, "Fv": 1.0, "Fc_perp": 0.67, "E": 1.0} if wet else {"Fb": 1, "Fv": 1, "Fc_perp": 1, "E": 1}
+        elif kind == "sawn":
             CM = {"Fb": 0.85 if ref["Fb"] * mem["CF"] > 1150 else 1.0, "Fv": 0.97, "Fc_perp": 0.67, "E": 0.9} if wet \
                 else {"Fb": 1, "Fv": 1, "Fc_perp": 1, "E": 1}
         elif kind == "glulam":
@@ -284,7 +295,7 @@ class Analysis:
         d_tl = span_check(D_all[tot_rows], [self.labels[i] for i in tot_rows], st["defl_limit_TL"]) if tot_rows else None
         d_ll = span_check(D_live, self.lt, st["defl_limit_LL"]) if len(self.lt) else None
         Kcr = kcr or (2.0 if wet else 1.5)
-        creep = float(np.abs((self.Dd0 + self.Ddsw * w_sw) * scale).max()) * (Kcr - 1)
+        creep = float(np.abs((self.Dd0 + self.Ddsw * w_sw * self.sw_on) * scale).max()) * (Kcr - 1)
         # bearing
         Rmax = np.maximum((self.R0 + self.Rsw * w_sw) * 1000, 0).max(axis=0)   # lb per support
         Fcp = ref["Fc_perp"] * CM["Fc_perp"] * Ct

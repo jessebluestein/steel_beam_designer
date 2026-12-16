@@ -6,8 +6,8 @@ shape, a beam shape (beams at the top of the story) and, for braced frames, a br
 
 Moment frame: beams rigidly connected to columns; bases fixed or pinned.
 Braced frame: beams and braces pinned at both ends; columns continuous through floors with
-pinned bases. Brace layouts per braced bay: X (two diagonals, crossing at mid height, not
-connected), chevron (inverted V meeting at mid-span of the beam above) or a single diagonal.
+pinned bases. Brace layouts per braced bay: X (two diagonals connected where they cross at mid
+height, so Lc = L/2 by default; turn x_brace_half off for Lc = L), chevron (inverted V meeting at mid-span of the beam above) or a single diagonal.
 
 Loads per level (top of each story): beam gravity loads (klf) by type; leaning gravity (kip,
 the gravity load on columns outside the frame that leans on it for stability); lateral W and
@@ -75,7 +75,7 @@ def normalize(model: dict) -> dict:
     settings = {
         "base": s.get("base") or ("fixed" if kind == "moment" else "pinned"),
         "layout": s.get("layout") or "X",
-        "SDS": _f(s.get("SDS"), 1.0), "rho": _f(s.get("rho"), 1.0), "seismic_factor": "rho",
+        "SDS": _f(s.get("SDS"), 1.0), "rho": _f(s.get("rho"), 1.3), "seismic_factor": "rho",
         "L_companion": _f(s.get("L_companion"), 1.0),
         "Cd": _f(s.get("Cd"), 5.5 if kind == "moment" else 5.0), "Ie": _f(s.get("Ie"), 1.0),
         "seismic_drift": _f(s.get("seismic_drift"), 0.020),
@@ -435,12 +435,15 @@ def _drifts(M: _Model, m):
         n = len(hs)
         for k, h in enumerate(hs):
             delta = Cd * dr[k] / Ie
-            allow = st["seismic_drift"] * h
+            # 12.12.1.1: moment frames in SDC D-F use Δa/ρ (applied here for all moment frames)
+            allow = st["seismic_drift"] * h / (st["rho"] if m["kind"] == "moment" else 1.0)
             Px = sum(Y[k:])
             Vx = sum(s["E"] for s in m["stories"][k:])
             theta = Px * abs(delta) * Ie / (Vx * h * Cd) if Vx > 0 else 0.0
             theta_max = min(0.25, 0.5 / Cd)
-            rows.append({"story": k + 1, "h": h / 12, "delta_xe": dr[k], "drift": delta, "allow": allow,
+            amp = 1.0 / (1.0 - theta) if 0.10 < theta < 1.0 else 1.0     # 12.8.7
+            delta *= amp
+            rows.append({"story": k + 1, "h": h / 12, "delta_xe": dr[k], "drift": delta, "allow": allow, "amp": amp,
                          "dcr": abs(delta) / allow, "theta": theta, "theta_max": theta_max, "Px": Px, "Vx": Vx})
         out["seismic"] = {"stories": rows, "Cd": Cd, "Ie": Ie, "limit": st["seismic_drift"],
                           "dcr": max(r["dcr"] for r in rows), "theta_max": max(r["theta"] for r in rows),
@@ -669,7 +672,7 @@ def design(model: dict, max_iter=6, beam_depth_max=None) -> dict:
         if not changed:
             break
         if key in seen:
-            continue
+            break
         seen.add(key)
     final = analyze(model, diagrams=False)
     return {"stories": [{"column": s["column"], "beam": s["beam"], "brace": s.get("brace")} for s in model["stories"]],

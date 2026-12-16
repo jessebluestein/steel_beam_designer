@@ -86,7 +86,7 @@ class Frame:
         m = self.members[e]
         L, c, s, T = self._geom(e)
         f = stiff.get(e, 1.0) if isinstance(stiff, dict) else stiff
-        k = self._klocal(m["E"] * f, m["A"] * f, m["I"] * f, L, N)
+        k = self._klocal(m["E"] * f, m["A"], m["I"], L, N)     # reduce E only (0.8τb EI, 0.8 EA)
         # gravity load w (kip/in, global -y) → local components per unit length
         wx, wy = -w * s, -w * c                      # local axial, local transverse
         fef = np.array([-wx * L / 2, -wy * L / 2, -wy * L * L / 12, -wx * L / 2, -wy * L / 2, wy * L * L / 12])

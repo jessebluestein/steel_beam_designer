@@ -494,3 +494,52 @@ def test_frame_sizing_passes():
         {"height": 13, "column": "W14x68", "beam": "W18x35", "W": 8, "w": {"D": 1.0, "S": 0.6}}]}
     d = frames.design(mf)
     assert d["ok"] and d["max_dcr"] <= 1.0
+
+
+# ----------------------------------------------------------------------------- audit 3 regressions
+def test_wood_off_grid_point_load_and_cantilever():
+    from steeldesign import wood
+    m = {"length": 20, "supports": [{"x": 0, "type": "pin"}, {"x": 8, "type": "pin"}],
+         "dist_loads": [{"x1": 0, "x2": 20, "w1": 0.05, "w2": 0.05, "type": "D"}],
+         "point_loads": [{"x": 7.31, "P": 0.5, "type": "L"}]}
+    an = wood.Analysis(m)                         # used to fail on mismatched meshes
+    assert an.lu["bottom"] == pytest.approx(12.0)  # the 12 ft overhang is unbraced
+    fixed = {"length": 6, "supports": [{"x": 0, "type": "fixed"}],
+             "dist_loads": [{"x1": 0, "x2": 6, "w1": 0.1, "w2": 0.1, "type": "D"}]}
+    assert wood.Analysis(fixed).lu["bottom"] == pytest.approx(6.0)
+    wood.alternatives(fixed)
+
+
+def test_wood_timber_wet_factors_and_creep_without_self_weight():
+    from steeldesign import wood
+    m = _wood_model(16, 0.2, 0.3)
+    dry = wood.check_member(m, {"name": "6x14 DF-L No.1 B&S"})
+    wet = wood.check_member(m, {"name": "6x14 DF-L No.1 B&S"}, wet=True)
+    assert wet["bending"]["Fbp"] == pytest.approx(dry["bending"]["Fbp"], rel=1e-9)   # Table 4D: CM = 1.0
+    off = wood.check_member({**m, "self_weight": False}, {"name": "6x14 DF-L No.1 B&S"})
+    I = 5.5 * 13.5 ** 3 / 12
+    d = 5 * (0.2 / 12) * 192 ** 4 / (384 * 1600 * I)
+    assert off["creep_extra"] == pytest.approx(d * 0.5, rel=2e-3)
+
+
+def test_frame2d_dam_reduction_applied_once():
+    from steeldesign.frame2d import Frame
+    f = Frame()
+    a, b = f.node(0, 0), f.node(0, 144)
+    f.support(a, True, True, True)
+    f.member(a, b, 29000, 10, 100, nseg=4)
+    d = f.solve({b: (1, 0, 0)}, {}, second_order=False, stiff=0.8)["U"][b][0]
+    assert d == pytest.approx(144 ** 3 / (3 * 0.8 * 29000 * 100), rel=1e-9)
+
+
+def test_seismic_drift_amplified_and_rho_for_moment_frames():
+    from steeldesign import frames
+    mdl = _portal("moment", 0.0)
+    mdl["stories"][0].update({"E": 4.0, "lean": {"D": 600.0}})
+    mdl["settings"].update({"Cd": 3.0, "rho": 1.3})
+    r = frames.analyze(mdl)
+    s = r["drift"]["seismic"]["stories"][0]
+    if s["theta"] > 0.10:
+        assert s["amp"] == pytest.approx(1 / (1 - s["theta"]))
+        assert s["drift"] == pytest.approx(3.0 * s["delta_xe"] * s["amp"], rel=1e-9)
+    assert s["allow"] == pytest.approx(0.020 * 180 / 1.3, rel=1e-9)

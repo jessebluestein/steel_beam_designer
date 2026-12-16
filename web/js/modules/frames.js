@@ -24,7 +24,7 @@ function defaults(kind) {
       story(14, "W10x33", "W18x40", "HSS5-1/2x5-1/2x3/16", { D: 1.2, L: 1.0 }, { W: 20, E: 30 }, { D: 100, L: 80 }),
       story(13, "W10x33", "W16x31", "HSS4-1/2x4-1/2x3/16", { D: 1.0, S: 0.6 }, { W: 12, E: 20 }, { D: 80 }),
     ],
-    settings: { base: moment ? "fixed" : "pinned", layout: "chevron", SDS: 1.0, rho: 1.0, Cd: moment ? 3 : 5, Ie: 1.0,
+    settings: { base: moment ? "fixed" : "pinned", layout: "chevron", SDS: 1.0, rho: 1.3, Cd: moment ? 3 : 5, Ie: 1.0,
       seismic_drift: 0.020, wind_drift_factor: 0.7, wind_drift_limit: 400, beam_Lb: 0, x_brace_half: true, self_weight: true,
       L_companion: 1.0, defl_limit_LL: 360, defl_limit_TL: 240, snow_service_factor: 0.7 },
     view: "dcr", combo: 0,
@@ -185,7 +185,7 @@ function driftTables(r) {
     h("tbody", {}, e.stories.map(s => h("tr", {}, h("td", { class: "num" }, s.story), h("td", { class: "num" }, fmt(s.delta_xe, 3)), h("td", { class: "num" }, fmt(s.drift, 3)),
       h("td", { class: "num" }, fmt(s.allow, 2)), h("td", { class: "num" }, h("b", { class: "c-" + dcrClass(s.dcr) }, f2(s.dcr))),
       h("td", { class: "num" }, fmt(s.theta, 3)), h("td", { class: "num" }, fmt(s.theta_max, 3)))))),
-    { hint: "ASCE 7-22 12.8.6, 12.8.7, Table 12.12-1" }));
+    { hint: "ASCE 7-22 12.8.6; Δ × 1/(1−θ) when θ > 0.10 (12.8.7); Δa per Table 12.12-1" + (r.kind === "moment" ? " ÷ ρ (12.12.1.1)" : "") }));
   return out;
 }
 
