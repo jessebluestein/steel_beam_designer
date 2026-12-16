@@ -245,6 +245,13 @@ def bolt_group(model: dict) -> dict:
         t = num(t_ply, "Ply thickness", 0.05, 6)
         Fu = num(model.get("Fu_ply"), "Ply Fu", 30, 120, default=58)
         bear, _ = bearing_strength(db, t, Fu, s - hole_dia(db))
+        le = model.get("le")
+        if le not in (None, ""):
+            # end bolts: clear distance to the edge in the direction of load (J3.11).
+            # Applied to every bolt in the group, which is conservative for eccentric loads.
+            le = num(le, "Edge distance", 0.5, 12)
+            bear_edge, _ = bearing_strength(db, t, Fu, le - hole_dia(db) / 2)
+            bear = min(bear, bear_edge)
     rn_use = min(rn, bear) if bear else rn
     phiRn = C * rn_use
     checks = [check("Bolt group strength", Pu, phiRn, ref="AISC Manual Part 7 (IC method)" if method == "IC" else "AISC Manual Part 7 (elastic)", unit="kip")]

@@ -55,7 +55,7 @@ export default simpleModule({
       { key: "angle", label: "Angle from vertical", type: "num", unit: "°" },
       { key: "method", label: "Method", type: "select", options: [["IC", "Instantaneous center"], ["elastic", "Elastic"]] },
     ], () => ctx.changed())),
-    card("Connected ply (bearing)", fields(s, [{ key: "t_ply", label: "Thinnest ply t", type: "num", unit: "in" }, { key: "Fu_ply", label: "Fu", type: "num", unit: "ksi" }], () => ctx.changed()), { hint: "optional" })];
+    card("Connected ply (bearing)", fields(s, [{ key: "t_ply", label: "Thinnest ply t", type: "num", unit: "in" }, { key: "Fu_ply", label: "Fu", type: "num", unit: "ksi" }, { key: "le", label: "End edge distance", type: "num", unit: "in", placeholder: "none", help: "Distance from the end bolts to the ply edge in the direction of load (tearout)" }], () => ctx.changed()), { hint: "optional" })];
   },
   results(r, s) {
     return [

@@ -242,3 +242,26 @@ def test_masonry_bearing_uses_080_fm():
     r = bearing_plate.analyze({"beam": "W18x50", "Ru": 10, "N": 6, "B": 10, "tp": 0.75, "fc": 2, "support": "masonry"})
     brg = next(c for c in r["checks"] if c["name"].startswith("Bearing on"))
     assert brg["capacity"] == pytest.approx(0.60 * 0.80 * 2 * 60, rel=1e-6)
+
+
+def test_bolt_group_edge_tearout_governs_short_edge():
+    from steeldesign.connections import bolts
+    base = dict(nrows=3, ncols=1, s=3, db=0.75, Pu=10, t_ply=0.5, Fu_ply=58)
+    r0 = bolts.bolt_group(base)
+    r1 = bolts.bolt_group(dict(base, le=1.0))
+    # lc = 1.0 - 13/16/2 = 0.594; 0.75 * 1.2 * 0.594 * 0.5 * 58 = 15.5 kip per bolt
+    assert r1["phi_rn_bearing"] == pytest.approx(0.75 * 1.2 * (1.0 - 0.8125 / 2) * 0.5 * 58, rel=1e-3)
+    assert r1["phiRn"] < r0["phiRn"]
+
+
+def test_shear_tab_coped_beam_checks_present():
+    from steeldesign.connections import shear_tab
+    r = shear_tab.analyze({"beam": "W16x26", "Ru": 40, "n": 4, "s": 3, "db": 0.75, "tp": 0.375,
+                           "a": 3, "w": 0.25, "cope_top": 4, "cope_depth": 1.5})
+    names = [c["name"] for c in r["checks"]]
+    assert "Beam web shear rupture at cope" in names
+    assert "Coped web local buckling / yielding" in names
+    deep = shear_tab.analyze({"beam": "W16x26", "Ru": 40, "n": 4, "s": 3, "db": 0.75, "tp": 0.375,
+                              "a": 3, "w": 0.25, "cope_top": 10, "cope_depth": 1.5})
+    gb = lambda res: next(c for c in res["checks"] if c["name"].startswith("Coped web local"))["capacity"]
+    assert gb(deep) < gb(r)       # longer cope buckles at lower moment
