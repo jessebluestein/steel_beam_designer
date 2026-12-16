@@ -115,7 +115,10 @@ def normalize(model: dict) -> dict:
         "self_weight": bool(model.get("self_weight", True)),
     }
     sup = []
-    for i, s in enumerate(model.get("supports") or []):
+    sup_in = model.get("supports")
+    if sup_in is None:                       # not given at all: simple span
+        sup_in = [{"x": 0, "type": "pin"}, {"x": L, "type": "pin"}]
+    for i, s in enumerate(sup_in):
         x = _num(s.get("x"), f"Support {i + 1} location", 0, L)
         t = str(s.get("type") or "pin").lower()
         if t in ("fix", "fixed"):
