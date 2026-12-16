@@ -5,8 +5,12 @@ import { getPackage, savePackage } from "../package.js";
 import { buildReport, printMany } from "../report.js";
 import { store } from "../core.js";
 
+import { woodPackageReports } from "./beam.js";
+
 let REGISTRY = [];
 export function setRegistry(mods) { REGISTRY = mods; }
+const EXTRA = [{ id: "wood", title: "Wood beam", icon: "beam", packageReports: woodPackageReports }];
+const findMod = id => REGISTRY.find(m => m.id === id) || EXTRA.find(m => m.id === id);
 
 function cover(p, rows) {
   const pr = p.project;
@@ -46,7 +50,7 @@ export default {
       toast(`Running ${P.items.length} calcs…`);
       const rows = [], nodes = [];
       for (const it of P.items) {
-        const mod = REGISTRY.find(m => m.id === it.module);
+        const mod = findMod(it.module);
         try {
           const reps = await mod.packageReports(it.state);
           for (const rep of reps) {
@@ -62,7 +66,7 @@ export default {
 
     function move(i, d) { const j = i + d; if (j < 0 || j >= P.items.length) return; [P.items[i], P.items[j]] = [P.items[j], P.items[i]]; save(); draw(); }
     function open(it) {
-      if (it.module === "beam") {
+      if (it.module === "beam" || it.module === "wood") {
         const proj = store.get("beam-project");
         if (proj && !confirm("Open this beam in the Beam module? It is added to the current beam project.")) return;
         const P2 = proj || { project: it.state.P.project, beams: [], active: 0 };
@@ -71,12 +75,12 @@ export default {
       } else {
         store.set("mod:" + it.module, it.state);
       }
-      location.hash = "#" + it.module;
+      location.hash = "#" + (it.module === "wood" ? "beam" : it.module);
     }
 
     function draw() {
       const list = P.items.length ? h("div", { class: "pkg-list" }, P.items.map((it, i) => {
-        const mod = REGISTRY.find(m => m.id === it.module);
+        const mod = findMod(it.module);
         return h("div", { class: "pkg-item" },
           h("span", { class: "n" }, String(i + 1)),
           mod ? icon(mod.icon) : null,

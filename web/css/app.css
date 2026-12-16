@@ -321,3 +321,13 @@ table.data tr.click:hover td { background: var(--panel-2); }
 .cover h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 6px; }
 .cover .cv-sum { margin-top: 14px; font-weight: 700; font-size: 11pt; }
 .cover .cv-sum.ok { color: #15803d; } .cover .cv-sum.bad { color: #b91c1c; }
+
+/* wood alternatives */
+.opt.wood { grid-template-columns: 74px 1fr auto; }
+.opt.wood .pill { text-align: center; }
+.opt.sel { border-color: var(--brand-2); background: var(--brand-soft); }
+.wood-bar { margin-bottom: 10px; }
+.wood-detail { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
+.wood-detail-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chk-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) { .opt.wood { grid-template-columns: 1fr auto; } .opt.wood .pill { display: none; } }

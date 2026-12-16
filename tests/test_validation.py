@@ -374,3 +374,60 @@ def test_lintel_unbraced_less_than_braced_and_triangle_load():
     # arching: 45° triangle, peak 40 psf × L/2; M = w0 L²/12 (+ self weight)
     M_D = 0.040 * L / 2 * L ** 2 / 12 + 0.0098 * L ** 2 / 8
     assert r["arching"] and r["Mu"] == pytest.approx(1.4 * M_D, rel=1e-6)
+
+
+# ----------------------------------------------------------------------------- wood (NDS ASD)
+def _wood_model(L=20.0, D=0.15, Lv=0.4, top="continuous"):
+    return {"length": L, "dist_loads": [{"x1": 0, "x2": L, "w1": D, "w2": D, "type": "D"},
+                                        {"x1": 0, "x2": L, "w1": Lv, "w2": Lv, "type": "L"}],
+            "bracing": {"top": {"mode": top}, "bottom": {"mode": "supports"}}}
+
+
+def test_wood_glulam_hand_values():
+    from steeldesign import wood
+    r = wood.check_member(_wood_model(), {"name": "3-1/8 × 18 24F-V4 DF GLB"})
+    w = 0.55 + 35 * 3.125 * 18 / 144 / 1000
+    M = w * 20 ** 2 / 8
+    assert r["bending"]["M"] == pytest.approx(M, rel=1e-3)
+    assert r["bending"]["fb"] == pytest.approx(M * 12000 / (3.125 * 18 ** 2 / 6), rel=1e-3)
+    assert r["bending"]["Fbp"] == pytest.approx(2400, rel=1e-6)          # CV capped at 1.0
+    I = 3.125 * 18 ** 3 / 12
+    dLL = 5 * (0.4 / 12) * 240 ** 4 / (384 * 1800 * I)
+    assert r["defl_LL"]["defl"] == pytest.approx(dLL, rel=2e-3)
+    assert r["ok"]
+
+
+def test_wood_sawn_size_factor_and_stability():
+    from steeldesign import wood
+    # 6x14 No.1 B&S: CF = (12/13.5)^(1/9)
+    r = wood.check_member(_wood_model(16, 0.2, 0.3), {"name": "6x14 DF-L No.1 B&S"})
+    assert r["props"]["CF"] == pytest.approx((12 / 13.5) ** (1 / 9), rel=1e-6)
+    assert r["bending"]["Fbp"] == pytest.approx(1350 * (12 / 13.5) ** (1 / 9), rel=1e-4)
+    # unbraced top edge: CL < 1 per NDS 3.3.3
+    u = wood.check_member(_wood_model(16, 0.2, 0.3, top="supports"), {"name": "6x14 DF-L No.1 B&S"})
+    lu = 16 * 12
+    Le = 1.63 * lu + 3 * 13.5 if lu / 13.5 <= 14.3 else 1.84 * lu
+    RB = math.sqrt(Le * 13.5 / 5.5 ** 2)
+    FbE = 1.2 * 580000 / RB ** 2
+    Fs = 1350 * (12 / 13.5) ** (1 / 9)
+    a = FbE / Fs
+    CL = (1 + a) / 1.9 - math.sqrt(((1 + a) / 1.9) ** 2 - a / 0.95)
+    assert u["bending"]["Fbp"] == pytest.approx(Fs * CL, rel=1e-4)
+
+
+def test_wood_load_duration_snow():
+    from steeldesign import wood
+    m = {"length": 12, "dist_loads": [{"x1": 0, "x2": 12, "w1": 0.1, "w2": 0.1, "type": "D"},
+                                      {"x1": 0, "x2": 12, "w1": 0.3, "w2": 0.3, "type": "S"}]}
+    r = wood.check_member(m, {"name": "4x12 DF-L No.2"})
+    assert "CD 1.15" in r["bending"]["factors"]
+    assert r["bending"]["Fbp"] == pytest.approx(900 * 1.15 * 1.1, rel=1e-4)
+
+
+def test_wood_alternatives_lists_passing_members():
+    from steeldesign import wood
+    out = wood.alternatives(_wood_model())
+    assert out["options"]
+    assert all(o["max_ratio"] <= 1.0 for o in out["options"])
+    kinds = {o["kind"] for o in out["options"]}
+    assert {"glulam", "lvl"} <= kinds

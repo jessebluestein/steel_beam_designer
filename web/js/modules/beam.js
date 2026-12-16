@@ -40,7 +40,8 @@ export default {
   sub: "Continuous beams with any supports, cantilevers, pattern live load and lateral bracing",
   mount(root, head) {
     const P = loadProject();
-    let res = null, err = null, opts = null, busy = false;
+    let res = null, err = null, opts = null, busy = false, wood = null, woodErr = null, woodSel = null, woodSeq = 0;
+    P.wood = { show: true, wet: false, kinds: ["sawn", "timber", "glulam", "lvl", "psl"], ...(P.wood || {}) };
     const save = () => store.set("beam-project", P);
     const B = () => P.beams[P.active];
     for (const b of P.beams) { b.settings = { ...newBeam().settings, ...(b.settings || {}) }; b.family = b.family || famOf(b.shape); }
@@ -74,6 +75,71 @@ export default {
       catch (e) { err = e.message; }
       busy = false; resultsEl.classList.remove("busy");
       drawResults();
+      runWood();
+    }
+
+    // wood alternatives (NDS ASD), fetched after the steel results
+    async function runWood() {
+      const b = B(), seq = ++woodSeq;
+      if (!P.wood.show || err || b.settings.axis !== "x") { wood = null; woodSel = null; drawWood(); return; }
+      try {
+        const w = await api("/api/wood/alternatives", { model: b, wet: P.wood.wet, kinds: P.wood.kinds, per_kind: 2 });
+        if (seq !== woodSeq) return;
+        wood = w; woodErr = null;
+        if (woodSel) {
+          const still = w.options.find(o => o.name === woodSel.name);
+          woodSel = still ? await api("/api/wood/check", { model: b, member: { name: still.name }, wet: P.wood.wet }) : null;
+          if (seq !== woodSeq) return;
+        }
+      } catch (e) { if (seq !== woodSeq) return; wood = null; woodErr = e.message; }
+      drawWood();
+    }
+    const woodEl = h("div", {});
+    function drawWood() { woodEl.replaceChildren(woodCard()); }
+    function woodCard() {
+      const b = B();
+      const toggles = [
+        h("label", { class: "chk-inline" }, h("input", { type: "checkbox", checked: P.wood.wet, onchange: e => { P.wood.wet = e.target.checked; save(); runWood(); } }), " Wet service"),
+        h("button", { class: "btn sm ghost", onclick: () => { P.wood.show = !P.wood.show; save(); runWood(); } }, P.wood.show ? "Hide" : "Show"),
+      ];
+      if (!P.wood.show) return card("Wood alternatives", h("div", { class: "help" }, "Hidden. Show to see sawn lumber, glulam, LVL and PSL members that work for these loads (NDS, ASD)."), { right: toggles });
+      if (b.settings.axis !== "x") return card("Wood alternatives", h("div", { class: "help" }, "Wood alternatives are offered for strong-axis bending only."), { right: toggles });
+      const kindSeg = h("div", { class: "seg" }, [["sawn", "Sawn"], ["timber", "Timber"], ["glulam", "Glulam"], ["lvl", "LVL"], ["psl", "PSL"]].map(([k, t]) =>
+        h("button", { type: "button", class: P.wood.kinds.includes(k) ? "on" : "", onclick: () => {
+          const i = P.wood.kinds.indexOf(k); if (i >= 0) { if (P.wood.kinds.length > 1) P.wood.kinds.splice(i, 1); } else P.wood.kinds.push(k);
+          save(); runWood(); } }, t)));
+      let body;
+      if (woodErr) body = h("div", { class: "err" }, woodErr);
+      else if (!wood) body = h("div", { class: "help" }, "Checking wood members…");
+      else if (!wood.options.length) body = h("div", { class: "help" }, "No wood member in the catalog works for these loads. Steel it is.");
+      else body = h("div", { class: "opt-list" }, wood.options.map(o =>
+        h("div", { class: "opt wood" + (woodSel && woodSel.name === o.name ? " sel" : ""), onclick: async () => {
+          try { woodSel = await api("/api/wood/check", { model: b, member: { name: o.name }, wet: P.wood.wet }); } catch (e) { toast(e.message); }
+          drawWood(); } },
+          h("span", { class: "pill neutral" }, o.kind_label),
+          h("div", {}, h("b", {}, o.name), h("div", { class: "m" }, `${f1(o.plf)} plf · max DCR ${f2(o.max_ratio)} · ${o.governing}`)),
+          h("span", { class: "btn sm" }, "Details"))));
+      return card("Wood alternatives · NDS (ASD)", h("div", {},
+        h("div", { class: "wood-bar" }, kindSeg),
+        body,
+        woodSel ? woodDetail(woodSel, b) : null,
+        h("div", { class: "help", style: { marginTop: "8px" } }, "Lightest passing members of each kind for the same spans, supports, loads and bracing. DF-L sawn lumber, 24F-V4/V8 DF glulam and generic 2.0E LVL / 2.2E PSL (verify SCL values with the manufacturer).")),
+        { right: toggles });
+    }
+    function woodDetail(w, b) {
+      return h("div", { class: "wood-detail" },
+        h("div", { class: "wood-detail-head" }, h("b", {}, w.name), h("span", { class: "pill " + (w.ok ? "ok" : "bad") }, w.ok ? "OK" : "NG"),
+          h("span", { style: { flex: 1 } }),
+          h("button", { class: "btn sm", onclick: () => addToPackage("wood", `Wood beam: ${b.name} (${w.name})`, { P: { project: P.project }, beam: clone(b), member: w.name, wet: P.wood.wet }) }, icon("plus"), "Package"),
+          h("button", { class: "btn sm primary", onclick: () => printWood(P, b, w) }, icon("print"), "Print calc"),
+          h("button", { class: "btn sm ghost", onclick: () => { woodSel = null; drawWood(); } }, "Close")),
+        checksTable(w.checks),
+        h("div", { class: "cols2" },
+          kv([["Section", `${fmt(w.b, 3)} × ${fmt(w.d, 3)} in`], ["A / S / I", `${f1(w.props.A)} in² / ${f1(w.props.S)} in³ / ${f1(w.props.I)} in⁴`],
+            ["Fb / Fv / Fc⊥", `${w.props.Fb} / ${w.props.Fv} / ${w.props.Fc_perp} psi`], ["E / Emin", `${fmt(w.props.E / 1e6, 2)} / ${fmt(w.props.Emin / 1e6, 3)} ×10⁶ psi`]]),
+          kv([["Bending factors", w.bending ? w.bending.factors : "–"], ["Unbraced length lu", w.bending ? (w.bending.lu ? `${f2(w.bending.lu)} ft` : "braced") : "–"],
+            ["Shear factors", w.shear.factors], ["Creep (Kcr " + w.Kcr + ")", `+${f2(w.creep_extra)} in long-term`]])),
+        notesList(w.notes));
     }
 
     // ---------- inputs
@@ -190,6 +256,7 @@ export default {
             stat("Mu", `${f1(fx.Mu)}`, `φMn ${f1(fx.phiMn)} kip-ft`), stat("Vu", `${f1(Math.abs(sh.Vu))}`, `φVn ${f1(sh.phiVn)} kip`),
             stat("Δ live", dl.LL.governing ? `${f2(dl.LL.governing.defl)}"` : "–", ratio(dl.LL.governing)),
             stat("Δ total", dl.TL.governing ? `${f2(dl.TL.governing.defl)}"` : "–", ratio(dl.TL.governing))))),
+        woodEl,
         sketchCard(b, r),
         diagramsCard(r),
         h("div", { class: "cols2" }, flexureCard(r), shearDeflCard(r)),
@@ -261,7 +328,7 @@ export function beamSketch(b, r, { width = 900 } = {}) {
   svg.append(h("rect", { x: X(0), y: beamY, width: iw, height: beamH, fill: "#cbd5e1", stroke: "#334155", "stroke-width": 1.2, rx: 1.5 }));
   svg.append(h("line", { x1: X(0), x2: X(L), y1: beamY + 3, y2: beamY + 3, stroke: "#334155", "stroke-width": .8 }));
   svg.append(h("line", { x1: X(0), x2: X(L), y1: beamY + beamH - 3, y2: beamY + beamH - 3, stroke: "#334155", "stroke-width": .8 }));
-  svg.append(h("text", { x: X(L / 2), y: beamY + beamH / 2 + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#0f172a" }, b.shape));
+  svg.append(h("text", { x: X(L / 2), y: beamY + beamH / 2 + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#0f172a" }, b._label || b.shape));
   // bracing marks
   const brMarks = (fl, yy) => {
     const br = b.bracing[fl];
@@ -385,6 +452,33 @@ function reactionsCard(r) {
     h("td", { class: "num" }, h("b", {}, f2(x.asd_max))), h("td", { class: "num" }, f2(x.asd_min)),
     h("td", { class: "num" }, f2(x.lrfd_max)), h("td", { class: "num" }, f2(x.lrfd_min))));
   return card("Support reactions (kip, upward +)", h("div", { class: "scroll-x" }, h("table", { class: "data" }, h("thead", {}, head), h("tbody", {}, rows))));
+}
+
+export function printWood(P, b, w) {
+  printReport({
+    title: b.name, kind: "Wood Beam", project: P.project, level: b.level, ok: w.ok,
+    summary: `${w.name} · L = ${f2(b.length)} ft`, code: "NDS 2024 (ASD) / ASCE 7-22",
+    foot: "Generated by Steel Designer. ASD per the NDS with ASCE 7-22 Section 2.4 load combinations. The engineer of record is responsible for verifying inputs, assumptions and results.",
+    sections: [
+      { title: "Loading", node: beamSketch({ ...b, _label: w.name }, null, { width: 760 }) },
+      { title: "Loads", node: loadsTable(b) },
+      { title: "Design checks (NDS, ASD)", node: checksTable(w.checks) },
+      { title: "Member and adjustment factors", node: kv([
+        ["Member", `${w.name}, ${fmt(w.b, 3)} × ${fmt(w.d, 3)} in, ${f1(w.plf)} plf`],
+        ["Section", `A = ${f1(w.props.A)} in², S = ${f1(w.props.S)} in³, I = ${f1(w.props.I)} in⁴`],
+        ["Reference values", `Fb = ${w.props.Fb}, Fv = ${w.props.Fv}, Fc⊥ = ${w.props.Fc_perp} psi, E = ${fmt(w.props.E / 1e6, 2)}×10⁶, Emin = ${fmt(w.props.Emin / 1e6, 3)}×10⁶ psi`],
+        ["Bending", w.bending ? `M = ${f1(w.bending.M)} k-ft (${w.bending.combo}); F'b = Fb · ${w.bending.factors} = ${Math.round(w.bending.Fbp)} psi` : "–"],
+        ["Shear", `V = ${f1(w.shear.V)} k (${w.shear.combo}); F'v = Fv · ${w.shear.factors} = ${Math.round(w.shear.Fvp)} psi`],
+        ["Reactions", w.reactions_lb.map((r, i) => `R${i + 1} = ${fmt(r / 1000, 2)} k (bearing ${f2(w.bearing_req[i])} in req'd)`).join(", ")],
+      ]) },
+      { title: "Notes", node: notesList(w.notes) },
+    ],
+  });
+}
+
+export async function woodPackageReports(state) {
+  const w = await api("/api/wood/check", { model: state.beam, member: { name: state.member }, wet: state.wet });
+  return collect(() => printWood(state.P, state.beam, w));
 }
 
 function webTable(web) {
