@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools  # noqa: E402
+from steeldesign import beam, column, composite, lintel, materials, shapes, tension, vibration, wood, frames, seismic, wind, diaphragm, asce7tools, concretebeam  # noqa: E402
 from steeldesign.combos import LOAD_TYPES  # noqa: E402
 from steeldesign.common import DesignError  # noqa: E402
 from steeldesign.connections import (base_plate, bearing_plate, bolts, double_angle, moment_bfp, shear_tab,  # noqa: E402
@@ -149,6 +149,16 @@ def loads_seismic_meta():
 @app.post("/api/loads/wind")
 def loads_wind(model: dict = Body(...)):
     return run(wind.analyze, model)
+
+
+@app.post("/api/concrete/beam")
+def concrete_beam(model: dict = Body(...)):
+    return run(concretebeam.analyze, model)
+
+
+@app.post("/api/concrete/beam/design")
+def concrete_beam_design(model: dict = Body(...)):
+    return run(concretebeam.design, model)
 
 
 @app.post("/api/loads/diaphragm")

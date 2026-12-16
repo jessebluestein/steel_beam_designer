@@ -106,6 +106,7 @@ const P = {
   beam: "M3 8h18M3 16h18M7 8v8M17 8v8",
   composite: "M3 5h18v4H3zM7 9v2M12 9v2M17 9v2M5 11h14M12 11v8M5 19h14",
   wave: "M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0M2 19h20",
+  cbeam: "M3 8h18v8H3zM6.5 13.5h.01M10 13.5h.01M14 13.5h.01M17.5 13.5h.01M7 10.5h.01M17 10.5h.01",
   torsion: "M4 4h16v16H4zM12 8a4 4 0 1 1-4 4M8 12l-2-2M8 12l2-2",
   anchor: "M6 3v18M6 8h9M15 5v6M15 8h5M6 16h6",
   box: "M4 9l8-4 8 4v8l-8 4-8-4zM4 9l8 4 8-4M12 13v8",
